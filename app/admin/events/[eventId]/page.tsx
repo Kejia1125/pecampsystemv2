@@ -1,0 +1,478 @@
+"use client"
+
+import * as React from "react"
+import Link from "next/link"
+import { useParams } from "next/navigation"
+import { Edit, HandHeart, Mic, Trash2 } from "lucide-react"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import { Checkbox } from "@/components/ui/checkbox"
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+import { Switch } from "@/components/ui/switch"
+import { Textarea } from "@/components/ui/textarea"
+import { ConfirmDialog } from "@/components/confirm-dialog"
+import { EventDetailsSection, EventDetailsView } from "@/components/event-details-view"
+import {
+  EventParticipationTable,
+  type EventParticipationRecord,
+} from "@/components/admin-event-participation"
+import { toTimeInputValue } from "@/lib/event-utils"
+import type { Event, EventType } from "@/lib/types"
+import { toast } from "sonner"
+
+type EventFormState = {
+  title: string
+  description: string
+  type: EventType | ""
+  capacity: string
+  date: string
+  endDate: string
+  time: string
+  endTime: string
+  location: string
+  recruitSpeakers: boolean
+  recruitVolunteers: boolean
+}
+
+const emptyEventForm = (): EventFormState => ({
+  title: "",
+  description: "",
+  type: "",
+  capacity: "",
+  date: "",
+  endDate: "",
+  time: "",
+  endTime: "",
+  location: "",
+  recruitSpeakers: false,
+  recruitVolunteers: false,
+})
+
+function isEventFormComplete(form: EventFormState) {
+  return Boolean(
+    form.title.trim() &&
+      form.description.trim() &&
+      form.type &&
+      form.date &&
+      form.time.trim() &&
+      form.endTime.trim() &&
+      form.location.trim() &&
+      form.capacity
+  )
+}
+
+export default function AdminEventDetailsPage() {
+  const params = useParams<{ eventId: string }>()
+  const eventId = params.eventId
+  const [event, setEvent] = React.useState<Event | null>(null)
+  const [participation, setParticipation] = React.useState<EventParticipationRecord[]>([])
+  const [searchQuery, setSearchQuery] = React.useState("")
+  const [roleFilter, setRoleFilter] = React.useState<"all" | EventParticipationRecord["role"]>("all")
+  const [isLoading, setIsLoading] = React.useState(true)
+  const [error, setError] = React.useState<string | null>(null)
+  const [editDialogOpen, setEditDialogOpen] = React.useState(false)
+  const [editForm, setEditForm] = React.useState<EventFormState>(emptyEventForm())
+  const [isUpdating, setIsUpdating] = React.useState(false)
+  const [cancelOpen, setCancelOpen] = React.useState(false)
+  const [isCancelling, setIsCancelling] = React.useState(false)
+
+  const loadEvent = React.useCallback(async () => {
+    try {
+      const [eventRes, participationRes] = await Promise.all([
+        fetch(`/api/admin/events/${eventId}`, { credentials: "include" }),
+        fetch(`/api/admin/events/participation?eventId=${encodeURIComponent(eventId)}`, {
+          credentials: "include",
+        }),
+      ])
+      const eventData = await eventRes.json()
+      const participationData = await participationRes.json()
+      if (!eventRes.ok) throw new Error(eventData.error ?? "Failed to load event")
+      setEvent(eventData)
+      setParticipation(
+        participationRes.ok && Array.isArray(participationData.records)
+          ? participationData.records
+          : []
+      )
+      setError(null)
+    } catch (err) {
+      setEvent(null)
+      setError(err instanceof Error ? err.message : "Failed to load event")
+    } finally {
+      setIsLoading(false)
+    }
+  }, [eventId])
+
+  React.useEffect(() => {
+    void loadEvent()
+  }, [loadEvent])
+
+  const openEditDialog = () => {
+    if (!event) return
+    setEditForm({
+      title: event.title,
+      description: event.description,
+      type: event.type,
+      capacity: String(event.capacity),
+      date: event.date,
+      endDate: event.endDate || event.date,
+      time: toTimeInputValue(event.time),
+      endTime: toTimeInputValue(event.endTime),
+      location: event.location,
+      recruitSpeakers: event.recruitSpeakers,
+      recruitVolunteers: event.recruitVolunteers,
+    })
+    setEditDialogOpen(true)
+  }
+
+  const handleUpdateEvent = async () => {
+    if (!event || !isEventFormComplete(editForm)) {
+      toast.error("Please fill in all required fields")
+      return
+    }
+
+    const payload = {
+      title: editForm.title,
+      description: editForm.description,
+      type: editForm.type,
+      date: editForm.date,
+      endDate: editForm.endDate || editForm.date,
+      time: editForm.time,
+      endTime: editForm.endTime,
+      location: editForm.location,
+      capacity: Number(editForm.capacity),
+      recruitSpeakers: editForm.recruitSpeakers,
+      recruitVolunteers: editForm.recruitVolunteers,
+    }
+    setEditDialogOpen(false)
+    setIsUpdating(true)
+    try {
+      const res = await fetch(`/api/admin/events/${event.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error ?? "Failed to update event")
+      await loadEvent()
+      toast.success("Event updated successfully!")
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to update event")
+    } finally {
+      setIsUpdating(false)
+    }
+  }
+
+  const toggleRecruitment = async (
+    field: "recruitSpeakers" | "recruitVolunteers",
+    value: boolean
+  ) => {
+    if (!event) return
+    const previous = event
+    setEvent({ ...event, [field]: value })
+    try {
+      const res = await fetch(`/api/admin/events/${event.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ [field]: value }),
+      })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error ?? "Failed to update event")
+      await loadEvent()
+      toast.success(value ? "Recruitment opened" : "Recruitment closed")
+    } catch (err) {
+      setEvent(previous)
+      toast.error(err instanceof Error ? err.message : "Failed to update event")
+    }
+  }
+
+  const confirmCancelEvent = async () => {
+    if (!event) return
+    const previous = event
+    setEvent({ ...event, status: "cancelled" })
+    setCancelOpen(false)
+    setIsCancelling(true)
+    toast.success("Event cancelled successfully")
+    try {
+      const res = await fetch(`/api/admin/events/${event.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: "cancelled" }),
+      })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error ?? "Failed to cancel event")
+      await loadEvent()
+    } catch (err) {
+      setEvent(previous)
+      toast.error(err instanceof Error ? err.message : "Failed to cancel event")
+    } finally {
+      setIsCancelling(false)
+    }
+  }
+
+  if (isLoading) {
+    return (
+      <div className="flex min-h-[40vh] items-center justify-center">
+        <div className="h-8 w-8 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+      </div>
+    )
+  }
+
+  if (!event) {
+    return (
+      <div className="space-y-4">
+        <p className="text-lg font-medium">{error ?? "Event not found"}</p>
+        <Button variant="outline" asChild>
+          <Link href="/admin/events">Back to events</Link>
+        </Button>
+      </div>
+    )
+  }
+
+  const canManage = event.status !== "cancelled" && event.status !== "completed"
+
+  return (
+    <div className="space-y-6">
+      <EventDetailsView
+        event={event}
+        backHref="/admin/events"
+        actions={
+          event.status !== "cancelled" ? (
+            <>
+              <Button variant="outline" className="w-full" onClick={openEditDialog}>
+                <Edit className="mr-2 h-4 w-4" />
+                Edit Event
+              </Button>
+              <Button
+                variant="destructive"
+                className="w-full"
+                onClick={() => setCancelOpen(true)}
+                disabled={isCancelling}
+              >
+                <Trash2 className="mr-2 h-4 w-4" />
+                {isCancelling ? "Cancelling..." : "Cancel Event"}
+              </Button>
+            </>
+          ) : null
+        }
+      >
+        <div className="space-y-4 rounded-xl border border-border p-4">
+          <p className="text-sm font-medium">Recruitment</p>
+          {canManage ? (
+            <>
+              <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex items-center gap-3">
+                  <Mic className="h-4 w-4 text-muted-foreground" />
+                  <div>
+                    <p className="text-sm font-medium">Recruit Speakers</p>
+                    <p className="text-xs text-muted-foreground">Allow members to apply as speakers</p>
+                  </div>
+                </div>
+                <Switch
+                  checked={event.recruitSpeakers}
+                  onCheckedChange={(checked) =>
+                    void toggleRecruitment("recruitSpeakers", checked)
+                  }
+                />
+              </div>
+              <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex items-center gap-3">
+                  <HandHeart className="h-4 w-4 text-muted-foreground" />
+                  <div>
+                    <p className="text-sm font-medium">Recruit Volunteers</p>
+                    <p className="text-xs text-muted-foreground">Allow members to apply as volunteers</p>
+                  </div>
+                </div>
+                <Switch
+                  checked={event.recruitVolunteers}
+                  onCheckedChange={(checked) =>
+                    void toggleRecruitment("recruitVolunteers", checked)
+                  }
+                />
+              </div>
+            </>
+          ) : (
+            <div className="flex flex-wrap gap-2">
+              <Badge variant="outline">
+                <Mic className="mr-1 h-3 w-3" />
+                Speakers: {event.recruitSpeakers ? "Was open" : "Closed"}
+              </Badge>
+              <Badge variant="outline">
+                <HandHeart className="mr-1 h-3 w-3" />
+                Volunteers: {event.recruitVolunteers ? "Was open" : "Closed"}
+              </Badge>
+            </div>
+          )}
+        </div>
+      </EventDetailsView>
+
+      <EventDetailsSection title="Participation records">
+        <EventParticipationTable
+          records={participation}
+          searchQuery={searchQuery}
+          roleFilter={roleFilter}
+          onSearchQueryChange={setSearchQuery}
+          onRoleFilterChange={setRoleFilter}
+          showEventColumn={false}
+        />
+      </EventDetailsSection>
+
+      <Dialog open={editDialogOpen} onOpenChange={setEditDialogOpen}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>Edit Event</DialogTitle>
+            <DialogDescription>Update event details and recruitment settings</DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-4 py-4">
+            <div className="grid gap-2">
+              <Label htmlFor="details-edit-title">Event Title *</Label>
+              <Input
+                id="details-edit-title"
+                value={editForm.title}
+                onChange={(e) => setEditForm({ ...editForm, title: e.target.value })}
+              />
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor="details-edit-description">Description *</Label>
+              <Textarea
+                id="details-edit-description"
+                value={editForm.description}
+                onChange={(e) => setEditForm({ ...editForm, description: e.target.value })}
+              />
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid gap-2">
+                <Label>Event Type *</Label>
+                <Select
+                  value={editForm.type}
+                  onValueChange={(value) => setEditForm({ ...editForm, type: value as EventType })}
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select type" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="conference">Conference</SelectItem>
+                    <SelectItem value="workshop">Workshop</SelectItem>
+                    <SelectItem value="seminar">Seminar</SelectItem>
+                    <SelectItem value="webinar">Webinar</SelectItem>
+                    <SelectItem value="social">Social</SelectItem>
+                    <SelectItem value="other">Other</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="grid gap-2">
+                <Label htmlFor="details-edit-capacity">Capacity *</Label>
+                <Input
+                  id="details-edit-capacity"
+                  type="number"
+                  value={editForm.capacity}
+                  onChange={(e) => setEditForm({ ...editForm, capacity: e.target.value })}
+                />
+              </div>
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor="details-edit-date">Start Date *</Label>
+              <Input
+                id="details-edit-date"
+                type="date"
+                value={editForm.date}
+                onChange={(e) => setEditForm({ ...editForm, date: e.target.value })}
+              />
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid gap-2">
+                <Label htmlFor="details-edit-time">Start Time *</Label>
+                <Input
+                  id="details-edit-time"
+                  type="time"
+                  value={editForm.time}
+                  onChange={(e) => setEditForm({ ...editForm, time: e.target.value })}
+                />
+              </div>
+              <div className="grid gap-2">
+                <Label htmlFor="details-edit-end-time">End Time *</Label>
+                <Input
+                  id="details-edit-end-time"
+                  type="time"
+                  value={editForm.endTime}
+                  onChange={(e) => setEditForm({ ...editForm, endTime: e.target.value })}
+                />
+              </div>
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor="details-edit-location">Location *</Label>
+              <Input
+                id="details-edit-location"
+                value={editForm.location}
+                onChange={(e) => setEditForm({ ...editForm, location: e.target.value })}
+              />
+            </div>
+            <div className="flex flex-col gap-3 sm:flex-row sm:gap-6">
+              <div className="flex items-center gap-2">
+                <Checkbox
+                  id="details-edit-recruitSpeakers"
+                  checked={editForm.recruitSpeakers}
+                  onCheckedChange={(checked) =>
+                    setEditForm({ ...editForm, recruitSpeakers: checked === true })
+                  }
+                />
+                <Label htmlFor="details-edit-recruitSpeakers" className="font-normal">
+                  Recruit speakers
+                </Label>
+              </div>
+              <div className="flex items-center gap-2">
+                <Checkbox
+                  id="details-edit-recruitVolunteers"
+                  checked={editForm.recruitVolunteers}
+                  onCheckedChange={(checked) =>
+                    setEditForm({ ...editForm, recruitVolunteers: checked === true })
+                  }
+                />
+                <Label htmlFor="details-edit-recruitVolunteers" className="font-normal">
+                  Recruit volunteers
+                </Label>
+              </div>
+            </div>
+          </div>
+          <DialogFooter>
+            <DialogClose asChild>
+              <Button variant="outline" type="button">
+                Cancel
+              </Button>
+            </DialogClose>
+            <Button onClick={() => void handleUpdateEvent()} disabled={isUpdating || !isEventFormComplete(editForm)}>
+              {isUpdating ? "Saving..." : "Save Changes"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <ConfirmDialog
+        open={cancelOpen}
+        onOpenChange={setCancelOpen}
+        title="Cancel event"
+        description={`Cancel "${event.title}"? This cannot be undone.`}
+        confirmLabel="Cancel Event"
+        confirming={isCancelling}
+        confirmingLabel="Cancelling..."
+        onConfirm={() => void confirmCancelEvent()}
+      />
+    </div>
+  )
+}
