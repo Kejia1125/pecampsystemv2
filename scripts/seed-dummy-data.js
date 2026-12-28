@@ -5,7 +5,7 @@ const FEES = {
   lifetime: 300,
   ordinary: 150,
   student: 50,
-  organisation: 500,
+  organisation: 300,
   fellowship: 0,
 }
 

@@ -1116,7 +1116,9 @@ export default function AdminEventsPage() {
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-2">
-            <Label htmlFor="eventRejectionReason">Rejection Reason *</Label>
+            <Label htmlFor="eventRejectionReason">
+              Rejection Reason <span className="text-destructive">*</span>
+            </Label>
             <Textarea
               id="eventRejectionReason"
               value={rejectionReason}

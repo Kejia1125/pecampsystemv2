@@ -260,7 +260,7 @@ export async function sendRejectionEmail(
   await sendEmail({
     to,
     subject: "PECAMP Membership Application Rejected",
-    body: `Dear ${fullName},\n\nYour application is rejected, reapply or contact admin?`,
+    body: `Dear ${fullName},\n\nYour application is rejected. Please re-apply or contact admin.`,
   })
 }
 

@@ -518,7 +518,9 @@ export default function PaymentMonitoringPage() {
           </DialogHeader>
           {actionType === "reject" && (
             <div className="space-y-2">
-              <Label htmlFor="rejectionReason">Rejection Reason</Label>
+              <Label htmlFor="rejectionReason">
+                Rejection Reason <span className="text-destructive">*</span>
+              </Label>
               <Textarea
                 id="rejectionReason"
                 value={rejectionReason}

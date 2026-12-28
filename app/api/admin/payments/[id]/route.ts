@@ -121,7 +121,7 @@ export async function PATCH(
                 to: renewalMember.email,
                 fullName: renewalMember.fullName,
                 title: "PECAMP renewal payment rejected",
-                message: `Your renewal payment was rejected: ${rejectionReason!.trim()}`,
+                message: `Your renewal payment was rejected: ${rejectionReason!.trim()}\n\nPlease re-apply or contact admin.`,
               }),
             `renewal payment rejection email for ${renewalMember.email}`
           )
@@ -201,7 +201,7 @@ export async function PATCH(
             to: application.email,
             fullName: application.fullName,
             title: "PECAMP membership payment rejected",
-            message: `Your payment was rejected: ${rejectionReason!.trim()}`,
+            message: `Your payment was rejected: ${rejectionReason!.trim()}\n\nPlease re-apply or contact admin.`,
           }),
         `payment rejected email for ${application.email}`
       )

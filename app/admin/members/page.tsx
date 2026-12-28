@@ -1894,7 +1894,13 @@ function AdminMembersPageContent() {
           </DialogHeader>
           <div className="space-y-2">
             <Label htmlFor="adminRemarks">
-              {actionType === "reject" ? "Admin Remarks *" : "Admin Remarks"}
+              {actionType === "reject" ? (
+                <>
+                  Rejection Reason <span className="text-destructive">*</span>
+                </>
+              ) : (
+                "Admin Remarks"
+              )}
             </Label>
             <Textarea
               id="adminRemarks"

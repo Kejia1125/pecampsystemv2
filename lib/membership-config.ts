@@ -17,7 +17,7 @@ export const MEMBERSHIP_OPTIONS: {
   {
     value: "organisation",
     label: "Organisation Membership (Annual)",
-    fee: 500,
+    fee: 300,
     category: "Annual",
   },
 ]

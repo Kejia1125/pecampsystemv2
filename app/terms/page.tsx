@@ -29,7 +29,7 @@ export default function TermsPage() {
           <li>Lifetime Membership — RM 300</li>
           <li>Ordinary Membership (Annual) — RM 150</li>
           <li>Student Membership (Annual) — RM 50</li>
-          <li>Organisation Membership (Annual) — RM 500</li>
+          <li>Organisation Membership (Annual) — RM 300</li>
           <li>Fellowship — invited by PECAMP, with no registration fee</li>
         </ul>
       </LegalSection>
