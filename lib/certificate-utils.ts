@@ -71,3 +71,14 @@ export function getCertificateStatus(profile: MemberProfile) {
 export function formatCertificateNumber(year: number, sequence: number) {
   return `PECAMP-${year}-M${String(sequence).padStart(3, "0")}`
 }
+
+export function buildCertificateNumber(
+  memberId: string,
+  issueDate?: Date | string | null
+) {
+  const parsed = issueDate ? new Date(issueDate) : new Date()
+  const year = Number.isNaN(parsed.getTime())
+    ? new Date().getFullYear()
+    : parsed.getFullYear()
+  return `PECAMP-${year}-${memberId.trim().toUpperCase()}`
+}

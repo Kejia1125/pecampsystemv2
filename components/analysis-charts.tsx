@@ -182,7 +182,7 @@ export function DistributionPieChart({
     <div>
       <div className="h-[240px]">
         <ResponsiveContainer width="100%" height="100%">
-          <PieChart>
+          <PieChart margin={{ top: 8, right: 8, bottom: 8, left: 8 }}>
             <Pie
               data={items}
               dataKey="value"
@@ -190,10 +190,8 @@ export function DistributionPieChart({
               cx="50%"
               cy="50%"
               innerRadius={58}
-              outerRadius={92}
+              outerRadius={86}
               paddingAngle={3}
-              label={({ name, value }) => `${name}: ${value}`}
-              labelLine
             >
               {items.map((entry) => (
                 <Cell key={entry.name} fill={entry.fill} />

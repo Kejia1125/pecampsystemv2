@@ -103,6 +103,7 @@ export default function AdminReportsPage() {
   const [dateFrom, setDateFrom] = React.useState("")
   const [dateTo, setDateTo] = React.useState("")
   const [membershipType, setMembershipType] = React.useState("all")
+  const [memberStatus, setMemberStatus] = React.useState("all")
   const [institute, setInstitute] = React.useState("all")
   const [institutes, setInstitutes] = React.useState<string[]>([])
   const [sortBy, setSortBy] = React.useState(DEFAULT_REPORT_VARIABLES.membership[0])
@@ -222,6 +223,7 @@ export default function AdminReportsPage() {
           dateTo,
           variables: selectedVariables,
           membershipType: membershipType === "all" ? "" : membershipType,
+          memberStatus: memberStatus === "all" ? "" : memberStatus,
           institute: institute === "all" ? "" : institute,
           sortBy,
           sortDir,
@@ -312,16 +314,26 @@ export default function AdminReportsPage() {
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
                     <Label>Variables</Label>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      onClick={() =>
-                        setSelectedVariables(availableVariables.map((item) => item.key))
-                      }
-                    >
-                      Select all
-                    </Button>
+                    <div className="flex items-center gap-1">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() =>
+                          setSelectedVariables(availableVariables.map((item) => item.key))
+                        }
+                      >
+                        Select all
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => setSelectedVariables([])}
+                      >
+                        Untick all
+                      </Button>
+                    </div>
                   </div>
                   <div className="max-h-64 space-y-2 overflow-y-auto rounded-md border p-3">
                     {availableVariables.map((variable) => (
@@ -354,6 +366,20 @@ export default function AdminReportsPage() {
                           {option.label}
                         </SelectItem>
                       ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="space-y-2">
+                  <Label>Member Status</Label>
+                  <Select value={memberStatus} onValueChange={setMemberStatus}>
+                    <SelectTrigger className="w-full">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">All members</SelectItem>
+                      <SelectItem value="active">Active members</SelectItem>
+                      <SelectItem value="inactive">Inactive members</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
@@ -584,8 +610,8 @@ export default function AdminReportsPage() {
                             currentReport.rows.map((row, index) => (
                               <TableRow key={`${currentReport.id}-${index}`}>
                                 {currentReport.columns.map((column) => (
-                                  <TableCell key={column.key}>
-                                    {String(row[column.key] ?? "")}
+                                  <TableCell key={column.key} className="align-top">
+                                    {String(row[column.key] ?? "—") || "—"}
                                   </TableCell>
                                 ))}
                               </TableRow>

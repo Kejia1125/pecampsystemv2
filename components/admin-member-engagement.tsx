@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import { Card, CardContent, CardHeader } from "@/components/ui/card"
+import { formatIsoDate } from "@/lib/date-format"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { SearchBar } from "@/components/search-bar"
@@ -48,14 +49,7 @@ type EngagementSummary = {
 }
 
 function formatActivityDate(value: string) {
-  if (!value) return "—"
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return value
-  return date.toLocaleDateString("en-MY", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  })
+  return formatIsoDate(value)
 }
 
 export function MemberActivityList({

@@ -39,6 +39,25 @@ export function getMembershipLabel(type: RegistrationMembershipType): string {
   return ALL_MEMBERSHIP_OPTIONS.find((o) => o.value === type)?.label ?? type
 }
 
+export function getMembershipShortLabel(
+  type: RegistrationMembershipType | string
+): string {
+  switch (type) {
+    case "lifetime":
+      return "Lifetime"
+    case "ordinary":
+      return "Ordinary"
+    case "student":
+      return "Student"
+    case "organisation":
+      return "Organisation"
+    case "fellowship":
+      return "Fellowship"
+    default:
+      return type
+  }
+}
+
 export function isLifetimeMembership(type: RegistrationMembershipType): boolean {
   return type === "lifetime"
 }
@@ -49,4 +68,12 @@ export function isNonExpiringMembership(type: RegistrationMembershipType): boole
 
 export function getRenewableMembershipOptions() {
   return MEMBERSHIP_OPTIONS.filter((o) => o.category === "Annual")
+}
+
+export function getRegistrationMembershipOptions() {
+  return MEMBERSHIP_OPTIONS.filter((option) => option.value !== "lifetime")
+}
+
+export function isAnnualMembership(type: RegistrationMembershipType) {
+  return type === "ordinary" || type === "student" || type === "organisation"
 }

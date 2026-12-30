@@ -24,6 +24,11 @@ import {
   getExistingAccountConflict,
   releaseRejectedAccounts,
 } from "@/lib/existing-account"
+import {
+  applyBackgroundFields,
+  getBackgroundFieldError,
+  readBackgroundFields,
+} from "@/lib/membership-background"
 
 export async function POST(request: Request) {
   try {
@@ -36,8 +41,12 @@ export async function POST(request: Request) {
     const dateOfBirth = formData.get("dateOfBirth")?.toString() ?? ""
     const gender = formData.get("gender")?.toString() ?? ""
     const occupation = formData.get("occupation")?.toString() ?? ""
-    const company = formData.get("company")?.toString() ?? ""
     const membershipType = formData.get("membershipType")?.toString() ?? ""
+    const university = formData.get("university")?.toString() ?? ""
+    const company =
+      membershipType === "student"
+        ? university
+        : (formData.get("company")?.toString() ?? "")
     const password = formData.get("password")?.toString() ?? ""
     const paymentRemarks = formData.get("paymentRemarks")?.toString()?.trim() ?? ""
     const proofFile = formData.get("proofOfPayment")
@@ -83,17 +92,40 @@ export async function POST(request: Request) {
     }
 
     const typedMembershipType = membershipType as RegistrationMembershipType
+    const backgroundFields = readBackgroundFields(formData)
+    const backgroundError = getBackgroundFieldError(
+      typedMembershipType,
+      backgroundFields
+    )
+    if (backgroundError) {
+      return NextResponse.json({ error: backgroundError }, { status: 400 })
+    }
     if (typedMembershipType === "fellowship") {
       return NextResponse.json(
         { error: "Fellowship membership can only be added by an administrator" },
         { status: 400 }
       )
     }
+    if (typedMembershipType === "lifetime") {
+      return NextResponse.json(
+        { error: "Lifetime membership is available during renewal after 3 continuous years of annual membership" },
+        { status: 400 }
+      )
+    }
+    if (typedMembershipType === "student") {
+      const studentProof = formData.get("studentProof")
+      if (!(studentProof instanceof File) || studentProof.size === 0) {
+        return NextResponse.json(
+          { error: "Student status proof is required" },
+          { status: 400 }
+        )
+      }
+    }
     const amount = getMembershipFee(typedMembershipType)
 
     if (!(proofFile instanceof File) || proofFile.size === 0) {
       return NextResponse.json(
-        { error: "Payment receipt is required (PDF, JPG, or PNG)" },
+        { error: "Proof of payment is required (PDF, JPG, or PNG)" },
         { status: 400 }
       )
     }
@@ -104,6 +136,11 @@ export async function POST(request: Request) {
     const passwordHash = await hashPassword(password)
     const organisation = await resolveOrganisationName(company)
     const saved = await saveProofFile(proofFile, applicationId)
+    const studentProof = formData.get("studentProof")
+    const savedStudentProof =
+      typedMembershipType === "student" && studentProof instanceof File
+        ? await saveProofFile(studentProof, `${applicationId}-student`)
+        : null
 
     const application = await MembershipApplicationModel.create({
       applicationId,
@@ -115,6 +152,7 @@ export async function POST(request: Request) {
       gender,
       occupation: occupation.trim(),
       company: organisation.name,
+      ...backgroundFields,
       membershipType: typedMembershipType,
       passwordHash,
       approvalStatus: "pending",
@@ -123,6 +161,9 @@ export async function POST(request: Request) {
       proofOfPaymentPath: saved.storedPath,
       proofOfPaymentOriginalName: saved.originalName,
       proofOfPaymentMimeType: saved.mimeType,
+      studentProofPath: savedStudentProof?.storedPath,
+      studentProofOriginalName: savedStudentProof?.originalName,
+      studentProofMimeType: savedStudentProof?.mimeType,
       paymentRemarks: paymentRemarks || undefined,
       accountActive: false,
     })

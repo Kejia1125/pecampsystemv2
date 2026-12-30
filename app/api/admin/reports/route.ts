@@ -7,8 +7,11 @@ import { PaymentTransactionModel } from "@/lib/models/payment-transaction"
 import { EventModel } from "@/lib/models/event"
 import { EventRegistrationModel } from "@/lib/models/event-registration"
 import { buildMemberEngagementRecords } from "@/lib/member-engagement"
-import { getMembershipLabel } from "@/lib/membership-config"
-import { hasFullMemberAccess } from "@/lib/member-access"
+import {
+  getMembershipLabel,
+  getMembershipShortLabel,
+} from "@/lib/membership-config"
+import { getMemberAccessState, hasFullMemberAccess } from "@/lib/member-access"
 import { formatPaymentStatus, formatApprovalStatus } from "@/lib/payment-config"
 import {
   DEFAULT_REPORT_VARIABLES,
@@ -21,10 +24,31 @@ import {
   isReportSortDirection,
   sortReportRows,
 } from "@/lib/report-sort"
+import { formatIsoDate, formatIsoDateTime } from "@/lib/date-format"
 
 type ReportFilters = {
   membershipType: string
   institute: string
+  memberStatus: string
+}
+
+type ReportMember = {
+  approvalStatus: string
+  membershipType: string
+  approvalDate?: Date
+  applicationDate?: Date
+  accountActive?: boolean
+  company?: string
+}
+
+function isApprovedMember(app: { approvalStatus?: string }) {
+  return app.approvalStatus === "approved"
+}
+
+function matchesMemberStatus(app: ReportMember, memberStatus: string) {
+  if (!memberStatus) return true
+  const active = hasFullMemberAccess(app)
+  return memberStatus === "active" ? active : !active
 }
 
 function matchesFilters(
@@ -60,14 +84,33 @@ function inRange(value: Date | string | undefined, from: Date | null, to: Date |
 }
 
 function formatDate(value: Date | string | undefined) {
-  if (!value) return ""
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return String(value)
-  return date.toLocaleDateString("en-MY", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  })
+  return formatIsoDate(value)
+}
+
+function displayValue(value: string | number | null | undefined) {
+  if (value === undefined || value === null || value === "") return "—"
+  return value
+}
+
+function formatMembershipStatus(app: {
+  approvalStatus: string
+  membershipType: string
+  approvalDate?: Date
+  applicationDate?: Date
+  accountActive?: boolean
+}) {
+  if (app.approvalStatus !== "approved") {
+    return formatApprovalStatus(app.approvalStatus)
+  }
+  const status = getMemberAccessState(app).status
+  return status.charAt(0).toUpperCase() + status.slice(1)
+}
+
+function titleCase(value: string) {
+  if (!value) return "—"
+  return value
+    .replaceAll("_", " ")
+    .replace(/\b\w/g, (letter) => letter.toUpperCase())
 }
 
 function pickColumns(reportType: ReportType, variables: string[]) {
@@ -96,25 +139,38 @@ async function buildMembershipReport(
   const applications = await MembershipApplicationModel.find().lean()
   const filtered = applications.filter(
     (app) =>
+      isApprovedMember(app) &&
+      matchesMemberStatus(app, filters.memberStatus) &&
       inRange(app.applicationDate, from, to) &&
       matchesFilters(app.membershipType, app.company, filters)
   )
 
-  const rows = filtered.map((app) => ({
-    memberId: app.memberId ?? "",
-    fullName: app.fullName,
-    icPassport: app.icPassport,
-    email: app.email,
-    phone: app.phone,
-    organisation: app.company,
-    occupation: app.occupation,
-    membershipType: getMembershipLabel(app.membershipType),
-    approvalStatus: formatApprovalStatus(app.approvalStatus),
-    paymentStatus: formatPaymentStatus(app.paymentStatus),
-    applicationDate: formatDate(app.applicationDate),
-    approvalDate: formatDate(app.approvalDate),
-    certificateNumber: app.certificateNumber ?? "",
-  }))
+  const rows = filtered
+    .slice()
+    .sort((left, right) => {
+      const leftId = left.memberId ?? ""
+      const rightId = right.memberId ?? ""
+      if (leftId && rightId) return leftId.localeCompare(rightId)
+      if (leftId) return -1
+      if (rightId) return 1
+      return left.fullName.localeCompare(right.fullName)
+    })
+    .map((app) => ({
+      memberId: displayValue(app.memberId),
+      fullName: app.fullName,
+      icPassport: app.icPassport,
+      email: app.email,
+      phone: displayValue(app.phone),
+      organisation: displayValue(app.company),
+      occupation: displayValue(app.occupation),
+      membershipType: getMembershipShortLabel(app.membershipType),
+      membershipStatus: formatMembershipStatus(app),
+      approvalStatus: formatApprovalStatus(app.approvalStatus),
+      paymentStatus: formatPaymentStatus(app.paymentStatus),
+      applicationDate: formatDate(app.applicationDate),
+      approvalDate: formatDate(app.approvalDate),
+      certificateNumber: displayValue(app.certificateNumber),
+    }))
 
   return {
     rows,
@@ -132,13 +188,7 @@ async function buildMembershipReport(
       },
       {
         label: "Inactive members",
-        value: filtered.filter(
-          (app) => app.approvalStatus === "approved" && !hasFullMemberAccess(app)
-        ).length,
-      },
-      {
-        label: "Pending applications",
-        value: filtered.filter((app) => app.approvalStatus === "pending").length,
+        value: filtered.filter((app) => !hasFullMemberAccess(app)).length,
       },
     ],
   }
@@ -172,6 +222,14 @@ async function buildEventsReport(
     const member =
       memberByIc.get(registration.icPassport) ??
       memberByEmail.get(registration.memberEmail.toLowerCase())
+    if (member && !isApprovedMember(member)) continue
+    if (member && !matchesMemberStatus(member, filters.memberStatus)) continue
+    if (
+      (filtersActive || filters.memberStatus) &&
+      !member
+    ) {
+      continue
+    }
     if (
       filtersActive &&
       !matchesFilters(member?.membershipType, member?.company, filters)
@@ -182,26 +240,26 @@ async function buildEventsReport(
       eventTitle: event.title,
       eventDate: formatDate(event.date),
       location: event.location,
-      eventType: event.type,
-      eventStatus: event.status,
+      eventType: titleCase(event.type),
+      eventStatus: titleCase(event.status),
       capacity: event.capacity,
       registered: event.registered,
       attendeeName: registration.memberName,
       attendeeEmail: registration.memberEmail,
-      registrationStatus: registration.status,
+      registrationStatus: titleCase(registration.status),
       registeredAt: formatDate(registration.registeredAt),
     })
   }
 
-  if (rows.length === 0 && !filtersActive) {
+  if (rows.length === 0 && !filtersActive && !filters.memberStatus) {
     for (const event of events) {
       if (!inRange(event.date, from, to)) continue
       rows.push({
         eventTitle: event.title,
         eventDate: formatDate(event.date),
         location: event.location,
-        eventType: event.type,
-        eventStatus: event.status,
+        eventType: titleCase(event.type),
+        eventStatus: titleCase(event.status),
         capacity: event.capacity,
         registered: event.registered,
         attendeeName: "",
@@ -227,7 +285,13 @@ async function buildEngagementReport(
   filters: ReportFilters
 ) {
   const records = await buildMemberEngagementRecords()
+  const applications = await MembershipApplicationModel.find({
+    approvalStatus: "approved",
+  }).lean()
+  const memberById = new Map(applications.map((app) => [app._id.toString(), app]))
   const filtered = records.filter((record) => {
+    const member = memberById.get(record.id)
+    if (!member || !matchesMemberStatus(member, filters.memberStatus)) return false
     if (!matchesFilters(record.membershipType, record.institution, filters)) {
       return false
     }
@@ -261,7 +325,7 @@ async function buildEngagementReport(
     ).length
 
     return {
-      memberId: record.memberId ?? "",
+      memberId: displayValue(record.memberId),
       fullName: record.name,
       organisation: record.institution,
       eventsOrganised,
@@ -322,29 +386,32 @@ async function buildFinancialReport(
       const date = transaction.paymentDate ?? (transaction as { createdAt?: Date }).createdAt
       if (!inRange(date, from, to)) continue
       const member = memberByApplicationId.get(transaction.applicationId)
+      if (member && !isApprovedMember(member)) continue
+      if (member && !matchesMemberStatus(member, filters.memberStatus)) continue
       if (!matchesFilters(member?.membershipType, member?.company, filters)) continue
       rows.push({
         referenceId: transaction.transactionId,
         memberName: member?.fullName ?? "",
-        memberId: member?.memberId ?? "",
-        paymentType: transaction.paymentType,
-        membershipType: member ? getMembershipLabel(member.membershipType) : "",
+        memberId: displayValue(member?.memberId),
+        paymentType: titleCase(transaction.paymentType),
+        membershipType: member ? getMembershipShortLabel(member.membershipType) : "—",
         amount: transaction.amount,
-        paymentMethod: transaction.paymentMethod ?? "",
-        paymentStatus: transaction.paymentStatus,
+        paymentMethod: titleCase(transaction.paymentMethod ?? ""),
+        paymentStatus: titleCase(transaction.paymentStatus),
         paymentDate: formatDate(date),
       })
     }
   } else {
     for (const app of applications) {
+      if (!isApprovedMember(app) || !matchesMemberStatus(app, filters.memberStatus)) continue
       if (!inRange(app.paymentVerifiedDate ?? app.applicationDate, from, to)) continue
       if (!matchesFilters(app.membershipType, app.company, filters)) continue
       rows.push({
         referenceId: app.applicationId,
         memberName: app.fullName,
-        memberId: app.memberId ?? "",
-        paymentType: "registration",
-        membershipType: getMembershipLabel(app.membershipType),
+        memberId: displayValue(app.memberId),
+        paymentType: "Registration",
+        membershipType: getMembershipShortLabel(app.membershipType),
         amount: app.paymentAmount,
         paymentMethod: "",
         paymentStatus: formatPaymentStatus(app.paymentStatus),
@@ -354,13 +421,16 @@ async function buildFinancialReport(
     for (const renewal of renewals) {
       if (!inRange(renewal.paymentVerifiedDate ?? renewal.submittedDate, from, to)) continue
       const member = memberByIc.get(renewal.icPassport)
+      if (!member || !isApprovedMember(member) || !matchesMemberStatus(member, filters.memberStatus)) {
+        continue
+      }
       if (!matchesFilters(renewal.membershipType, member?.company, filters)) continue
       rows.push({
         referenceId: renewal.renewalId,
         memberName: renewal.memberName,
-        memberId: member?.memberId ?? "",
-        paymentType: "renewal",
-        membershipType: getMembershipLabel(renewal.membershipType),
+        memberId: displayValue(member?.memberId),
+        paymentType: "Renewal",
+        membershipType: getMembershipShortLabel(renewal.membershipType),
         amount: renewal.amount,
         paymentMethod: "",
         paymentStatus: formatPaymentStatus(renewal.paymentStatus),
@@ -426,6 +496,7 @@ export async function POST(request: Request) {
     const filters: ReportFilters = {
       membershipType: body.membershipType?.toString() ?? "",
       institute: body.institute?.toString() ?? "",
+      memberStatus: body.memberStatus?.toString() ?? "",
     }
     const sortBy = body.sortBy?.toString() ?? ""
     const sortDirRaw = body.sortDir?.toString() ?? "asc"
@@ -453,6 +524,11 @@ export async function POST(request: Request) {
     if (filters.membershipType) {
       dateRangeParts.push(getMembershipLabel(filters.membershipType))
     }
+    if (filters.memberStatus) {
+      dateRangeParts.push(
+        filters.memberStatus === "active" ? "Active members" : "Inactive members"
+      )
+    }
     if (filters.institute) {
       dateRangeParts.push(filters.institute)
     }
@@ -465,13 +541,14 @@ export async function POST(request: Request) {
       title,
       reportType,
       dateRange,
-      generatedAt: new Date().toLocaleString("en-MY"),
+      generatedAt: formatIsoDateTime(new Date()),
       columns,
       rows,
       summary: built.summary,
       filters: {
         membershipType: filters.membershipType,
         institute: filters.institute,
+        memberStatus: filters.memberStatus,
       },
       sortBy: sortable ? sortBy : "",
       sortDir,

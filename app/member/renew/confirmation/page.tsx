@@ -7,6 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { CheckCircle, Clock, RefreshCw } from "lucide-react"
+import { formatIsoDate } from "@/lib/date-format"
 
 type RenewalDetails = {
   renewalId: string
@@ -19,12 +20,7 @@ type RenewalDetails = {
 }
 
 function formatDate(dateString: string) {
-  const d = new Date(dateString)
-  const months = [
-    "January", "February", "March", "April", "May", "June",
-    "July", "August", "September", "October", "November", "December",
-  ]
-  return `${months[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}`
+  return formatIsoDate(dateString)
 }
 
 function RenewalConfirmationContent() {

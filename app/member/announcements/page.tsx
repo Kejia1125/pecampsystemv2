@@ -18,6 +18,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { SearchBar } from "@/components/search-bar"
+import { formatIsoDate } from "@/lib/date-format"
 import { matchesSearchQuery } from "@/lib/member-search"
 import {
   Select,
@@ -122,14 +123,7 @@ export default function MemberAnnouncementsPage() {
 
   const categories = [...new Set(announcements.map((a) => a.category))]
 
-  const formatDate = (dateString: string) => {
-    const d = new Date(dateString)
-    const months = [
-      "Jan", "Feb", "Mar", "Apr", "May", "Jun",
-      "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
-    ]
-    return `${months[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}`
-  }
+  const formatDate = (dateString: string) => formatIsoDate(dateString)
 
   const getRelativeTime = (dateString: string) => {
     const date = new Date(dateString)

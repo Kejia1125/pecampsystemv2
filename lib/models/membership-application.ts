@@ -15,6 +15,12 @@ export interface MembershipApplicationDocument {
   gender: string
   occupation: string
   company: string
+  university?: string
+  programmeOfStudy?: string
+  fieldOfStudy?: string
+  academicQualifications?: string
+  professionalBackground?: string
+  fieldOfExpertise?: string
   membershipType: RegistrationMembershipType
   passwordHash: string
   mustSetPassword: boolean
@@ -36,6 +42,9 @@ export interface MembershipApplicationDocument {
   paymentRemarks?: string
   paymentVerifiedDate?: Date
   paymentRejectionReason?: string
+  studentProofPath?: string
+  studentProofOriginalName?: string
+  studentProofMimeType?: string
   accountActive: boolean
   certificateIssued: boolean
   certificateNumber?: string
@@ -63,6 +72,12 @@ const membershipApplicationSchema = new Schema<MembershipApplicationDocument>(
     gender: { type: String, required: true },
     occupation: { type: String, required: true },
     company: { type: String, required: true },
+    university: String,
+    programmeOfStudy: String,
+    fieldOfStudy: String,
+    academicQualifications: String,
+    professionalBackground: String,
+    fieldOfExpertise: String,
     membershipType: {
       type: String,
       enum: ["lifetime", "ordinary", "student", "organisation", "fellowship"],
@@ -95,6 +110,9 @@ const membershipApplicationSchema = new Schema<MembershipApplicationDocument>(
     paymentRemarks: String,
     paymentVerifiedDate: Date,
     paymentRejectionReason: String,
+    studentProofPath: String,
+    studentProofOriginalName: String,
+    studentProofMimeType: String,
     accountActive: { type: Boolean, default: false },
     certificateIssued: { type: Boolean, default: false },
     certificateNumber: String,

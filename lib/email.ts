@@ -190,7 +190,7 @@ export async function notifyAdminsPendingReview({
 export async function notifyAdminNewApplication(applicationId: string, memberName: string) {
   await notifyAdminsPendingReview({
     subject: "New Membership Application Requires Payment Verification",
-    message: `A new membership application (${applicationId}) from ${memberName} has been submitted with a payment receipt. Please verify the payment in the admin portal.`,
+    message: `A new membership application (${applicationId}) from ${memberName} has been submitted with a proof of payment. Please verify the payment in the admin portal.`,
     reviewPath: "/admin/payments",
   })
 }
@@ -209,7 +209,7 @@ export async function notifyAdminPendingMembershipApproval(
 export async function notifyAdminPendingRenewal(renewalId: string, memberName: string) {
   await notifyAdminsPendingReview({
     subject: "Membership Renewal Pending Verification",
-    message: `A membership renewal (${renewalId}) from ${memberName} has been submitted with a payment receipt and is pending verification.`,
+    message: `A membership renewal (${renewalId}) from ${memberName} has been submitted with a proof of payment and is pending verification.`,
     reviewPath: "/admin/payments",
   })
 }

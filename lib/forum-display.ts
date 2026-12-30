@@ -1,4 +1,5 @@
 import type { ForumPost } from "@/lib/types"
+import { formatIsoDate } from "@/lib/date-format"
 
 export function formatForumTime(dateString: string) {
   const date = new Date(dateString)
@@ -10,11 +11,7 @@ export function formatForumTime(dateString: string) {
   if (diffHours < 1) return "Just now"
   if (diffHours < 24) return `${diffHours}h ago`
   if (diffDays < 7) return `${diffDays}d ago`
-  return date.toLocaleDateString("en-MY", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  })
+  return formatIsoDate(date)
 }
 
 export function getForumLastActivity(post: ForumPost) {

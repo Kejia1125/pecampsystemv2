@@ -16,7 +16,7 @@ import { Progress } from "@/components/ui/progress"
 import { StatusBadge } from "@/components/status-badge"
 import { SiteFooter, SiteHeader } from "@/components/site-chrome"
 import { isEventHistory } from "@/lib/event-history"
-import { eventTypeColors, formatEventHostingLabel, formatEventTimeRange } from "@/lib/event-utils"
+import { eventTypeColors, formatEventDate, formatEventHostingLabel, formatEventTimeRange } from "@/lib/event-utils"
 import type { Event } from "@/lib/types"
 import {
   Calendar,
@@ -325,11 +325,7 @@ export default function HomePage() {
                         <div className="flex h-5 items-center gap-2">
                           <Calendar className="h-4 w-4 shrink-0" />
                           <span className="truncate">
-                            {new Date(event.date).toLocaleDateString("en-US", {
-                              month: "short",
-                              day: "numeric",
-                              year: "numeric",
-                            })}
+                            {formatEventDate(event.date)}
                           </span>
                         </div>
                         <div className="flex h-5 items-center gap-2">
@@ -408,11 +404,7 @@ export default function HomePage() {
               <div className="space-y-3 text-sm">
                 <div className="flex items-center gap-2">
                   <Calendar className="h-4 w-4 text-muted-foreground" />
-                  {new Date(selectedEvent.date).toLocaleDateString("en-US", {
-                    month: "short",
-                    day: "numeric",
-                    year: "numeric",
-                  })}{" "}
+                  {formatEventDate(selectedEvent.date)}{" "}
                   at {formatEventTimeRange(selectedEvent.time, selectedEvent.endTime)}
                 </div>
                 <div className="flex items-center gap-2">

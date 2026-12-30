@@ -17,6 +17,7 @@ export interface MembershipRenewalDocument {
   paymentVerifiedDate?: Date
   paymentRejectionReason?: string
   submittedDate: Date
+  upgradeToLifetime?: boolean
 }
 
 const membershipRenewalSchema = new Schema<MembershipRenewalDocument>(
@@ -43,6 +44,7 @@ const membershipRenewalSchema = new Schema<MembershipRenewalDocument>(
     paymentVerifiedDate: Date,
     paymentRejectionReason: String,
     submittedDate: { type: Date, default: Date.now },
+    upgradeToLifetime: { type: Boolean, default: false },
   },
   { timestamps: true }
 )

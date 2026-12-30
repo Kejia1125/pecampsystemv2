@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { useSearchParams } from "next/navigation"
+import { useRouter, useSearchParams } from "next/navigation"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -45,6 +45,7 @@ import {
   downloadMembershipCertificatePng,
 } from "@/lib/membership-certificate"
 import { toast } from "sonner"
+import { formatIsoDate } from "@/lib/date-format"
 
 type CertificateMember = {
   id: string
@@ -66,15 +67,10 @@ type CertificateMember = {
 }
 
 function formatDate(value: string | null) {
-  if (!value) return "—"
-  return new Date(value).toLocaleDateString("en-MY", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  })
+  return formatIsoDate(value)
 }
 
-function AdminCertificatesPageContent() {
+export function AdminCertificatesPageContent() {
   const searchParams = useSearchParams()
   const issueId = searchParams.get("issue")
   const openedIssueId = React.useRef<string | null>(null)
@@ -140,7 +136,7 @@ function AdminCertificatesPageContent() {
 
     setSelectedMember(member)
     setRecipientName(member.certificateRecipientName || member.name)
-    setMemberId(member.certificateMemberId || member.memberId || member.icPassport)
+    setMemberId(member.memberId || member.certificateMemberId || member.icPassport)
   }, [])
 
   React.useEffect(() => {
@@ -188,6 +184,8 @@ function AdminCertificatesPageContent() {
       ? applyCertificateTemplate(template, {
           memberName: recipientName,
           memberId,
+          certificateNumber: selectedMember.certificateNumber,
+          issueDate: selectedMember.certificateIssueDate,
           membershipType: selectedMember.membershipType,
         })
       : null
@@ -197,6 +195,7 @@ function AdminCertificatesPageContent() {
     applyCertificateTemplate(templateForm, {
       memberName: "RECIPIENT NAME",
       memberId: "M300",
+      certificateNumber: "PECAMP-2026-M300",
       membershipType: previewType,
     })
 
@@ -442,15 +441,13 @@ function AdminCertificatesPageContent() {
                             <p className="text-sm text-muted-foreground">{member.company}</p>
                           </TableCell>
                           <TableCell className="font-mono text-sm">
-                            {member.certificateIssued
-                              ? member.certificateMemberId
-                              : member.memberId ?? "—"}
+                            {member.memberId ?? member.certificateMemberId ?? "—"}
                           </TableCell>
                           <TableCell>{member.membershipLabel}</TableCell>
                           <TableCell>
                             {member.certificateIssued ? (
                               <Badge className="bg-primary/15 text-primary hover:bg-primary/15">
-                                {member.certificateNumber}
+                                {member.certificateNumber || member.memberId}
                               </Badge>
                             ) : (
                               <Badge variant="outline">Not issued</Badge>
@@ -795,7 +792,7 @@ function AdminCertificatesPageContent() {
                 : "Review certificate before issuing"}
             </DialogTitle>
             <DialogDescription>
-              Only the recipient name and member ID can be changed here. Other details follow the master template.
+              The certificate shows the member number, such as (M018). The certificate ID uses the format PECAMP-2026-M018.
             </DialogDescription>
           </DialogHeader>
           {previewData && (
@@ -814,8 +811,20 @@ function AdminCertificatesPageContent() {
                   <Label htmlFor="certificate-member-id">Member ID</Label>
                   <Input
                     id="certificate-member-id"
-                    value={memberId}
-                    onChange={(event) => setMemberId(event.target.value)}
+                    value={selectedMember?.memberId || memberId}
+                    disabled
+                  />
+                </div>
+                <div className="space-y-2 md:col-span-2">
+                  <Label htmlFor="certificate-number">Certificate number</Label>
+                  <Input
+                    id="certificate-number"
+                    value={
+                      previewData?.certificateNumber ||
+                      selectedMember?.certificateNumber ||
+                      ""
+                    }
+                    disabled
                   />
                 </div>
               </div>
@@ -871,6 +880,26 @@ function AdminCertificatesPageContent() {
   )
 }
 
+function CertificatesRedirect() {
+  const router = useRouter()
+  const searchParams = useSearchParams()
+
+  React.useEffect(() => {
+    const issue = searchParams.get("issue")
+    router.replace(
+      issue
+        ? `/admin/members?tab=certificates&issue=${encodeURIComponent(issue)}`
+        : "/admin/members?tab=certificates"
+    )
+  }, [router, searchParams])
+
+  return (
+    <div className="py-12 text-center text-muted-foreground">
+      Opening certificates...
+    </div>
+  )
+}
+
 export default function AdminCertificatesPage() {
   return (
     <React.Suspense
@@ -880,7 +909,7 @@ export default function AdminCertificatesPage() {
         </div>
       }
     >
-      <AdminCertificatesPageContent />
+      <CertificatesRedirect />
     </React.Suspense>
   )
 }

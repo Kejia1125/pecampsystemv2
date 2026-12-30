@@ -39,12 +39,13 @@ export default function RenewMembershipPage() {
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [proofFile, setProofFile] = useState<File | null>(null)
   const [paymentRemarks, setPaymentRemarks] = useState("")
+  const [upgradeToLifetime, setUpgradeToLifetime] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [fileError, setFileError] = useState("")
 
   const validateFile = (file: File | null) => {
     if (!file) {
-      setFileError("Payment receipt is required (PDF, JPG, or PNG)")
+      setFileError("Proof of payment is required (PDF, JPG, or PNG)")
       return false
     }
     if (!ACCEPTED_TYPES.includes(file.type)) {
@@ -75,6 +76,9 @@ export default function RenewMembershipPage() {
       formData.append("proofOfPayment", proofFile)
       if (paymentRemarks.trim()) {
         formData.append("paymentRemarks", paymentRemarks.trim())
+      }
+      if (upgradeToLifetime) {
+        formData.append("upgradeToLifetime", "true")
       }
 
       const res = await fetch("/api/member/renew", {
@@ -172,7 +176,9 @@ export default function RenewMembershipPage() {
     )
   }
 
-  const renewalFee = getMembershipFee(profile.membershipType)
+  const renewalFee = getMembershipFee(
+    upgradeToLifetime ? "lifetime" : profile.membershipType
+  )
   const daysRemaining = profile.expiryDate
     ? getDaysUntilExpiry(profile.expiryDate)
     : null
@@ -247,6 +253,23 @@ export default function RenewMembershipPage() {
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-6">
+            {profile.lifetimeEligible ? (
+              <div className="rounded-lg border border-primary/30 bg-primary/5 p-4 text-sm">
+                <p className="font-medium">Upgrade to Lifetime Membership</p>
+                <p className="mt-1 text-muted-foreground">
+                  You have paid ordinary membership continuously for {profile.consecutiveAnnualYears ?? 3} years. You can upgrade to lifetime membership with this renewal.
+                </p>
+                <label className="mt-3 flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={upgradeToLifetime}
+                    onChange={(e) => setUpgradeToLifetime(e.target.checked)}
+                  />
+                  Upgrade to Lifetime Membership (RM{getMembershipFee("lifetime")})
+                </label>
+              </div>
+            ) : null}
+
             <div className="rounded-lg border bg-muted/30 p-4 text-sm">
               <p className="mb-3 font-medium">
                 Payment can be made to the following account:
@@ -272,10 +295,10 @@ export default function RenewMembershipPage() {
 
             <div className="space-y-2">
               <Label htmlFor="proofOfPayment">
-                Upload Payment Receipt (Required) *
+                Upload Proof of Payment (Required) *
               </Label>
               <p className="text-xs text-muted-foreground">
-                Upload your payment receipt after making payment (PDF, JPG, or PNG)
+                Upload your proof of payment after making payment (PDF, JPG, or PNG)
               </p>
               <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
                 <input

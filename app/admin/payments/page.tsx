@@ -47,6 +47,17 @@ import {
   FileText,
 } from "lucide-react"
 import { toast } from "sonner"
+import { formatIsoDate } from "@/lib/date-format"
+import { Input } from "@/components/ui/input"
+import {
+  downloadPaymentReceiptPdf,
+  type PaymentReceiptData,
+} from "@/lib/payment-receipt"
+import { buildOfficialReceiptNumber } from "@/lib/receipt-template-shared"
+import {
+  getDefaultReceiptTemplate,
+  type ReceiptTemplateData,
+} from "@/lib/receipt-template-shared"
 
 type PaymentRecord = {
   id: string
@@ -58,7 +69,11 @@ type PaymentRecord = {
   institution?: string
   icPassport: string
   email: string
+  phone?: string
   membershipLabel: string
+  membershipType: string
+  paymentVerifiedDate?: string
+  renewalId?: string
   amount: number
   paymentStatus: string
   paymentStatusLabel: string
@@ -83,6 +98,13 @@ export default function PaymentMonitoringPage() {
   const [actionType, setActionType] = React.useState<"verify" | "reject">("verify")
   const [rejectionReason, setRejectionReason] = React.useState("")
   const [isLoading, setIsLoading] = React.useState(true)
+  const [templateOpen, setTemplateOpen] = React.useState(false)
+  const [templateForm, setTemplateForm] = React.useState<ReceiptTemplateData>(
+    getDefaultReceiptTemplate()
+  )
+  const [isSavingTemplate, setIsSavingTemplate] = React.useState(false)
+  const [isUploadingSignature, setIsUploadingSignature] = React.useState(false)
+  const treasurerSignatureInputRef = React.useRef<HTMLInputElement>(null)
 
   const loadPayments = React.useCallback(async () => {
     try {
@@ -98,7 +120,103 @@ export default function PaymentMonitoringPage() {
 
   React.useEffect(() => {
     loadPayments()
+    void fetch("/api/admin/receipts/template")
+      .then(async (res) => {
+        if (!res.ok) return
+        setTemplateForm(await res.json())
+      })
+      .catch(() => undefined)
   }, [loadPayments])
+
+  const uploadTreasurerSignature = async (file: File) => {
+    setIsUploadingSignature(true)
+    try {
+      const formData = new FormData()
+      formData.append("file", file)
+      const res = await fetch("/api/admin/receipts/template/signature", {
+        method: "POST",
+        body: formData,
+      })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error ?? "Failed to upload signature")
+      setTemplateForm(data)
+      toast.success("Treasurer signature updated")
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to upload signature")
+    } finally {
+      setIsUploadingSignature(false)
+    }
+  }
+
+  const removeTreasurerSignature = async () => {
+    setIsUploadingSignature(true)
+    try {
+      const res = await fetch("/api/admin/receipts/template/signature", {
+        method: "DELETE",
+      })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error ?? "Failed to remove signature")
+      setTemplateForm(data)
+      toast.success("Treasurer signature removed")
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to remove signature")
+    } finally {
+      setIsUploadingSignature(false)
+    }
+  }
+
+  const saveTemplate = async () => {
+    setIsSavingTemplate(true)
+    try {
+      const res = await fetch("/api/admin/receipts/template", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(templateForm),
+      })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error ?? "Failed to save receipt template")
+      setTemplateForm(data)
+      setTemplateOpen(false)
+      toast.success("Receipt template updated")
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to save receipt template")
+    } finally {
+      setIsSavingTemplate(false)
+    }
+  }
+
+  const downloadGeneratedReceipt = async (payment: PaymentRecord) => {
+    const receipt: PaymentReceiptData = {
+      receiptNumber: buildOfficialReceiptNumber(
+        payment.memberId,
+        payment.paymentVerifiedDate || payment.applicationDate,
+        payment.renewalId || payment.applicationId
+      ),
+      memberName: payment.memberName,
+      memberId: payment.memberId || "—",
+      icPassport: payment.icPassport,
+      email: payment.email,
+      phone: payment.phone || "—",
+      organisation: payment.institution || "—",
+      description:
+        payment.paymentType === "renewal"
+          ? `Membership renewal — ${payment.membershipLabel}`
+          : `New membership application — ${payment.membershipLabel}`,
+      membershipLabel: payment.membershipLabel,
+      membershipType: payment.membershipType,
+      amount: payment.amount,
+      paymentDate: payment.paymentVerifiedDate || payment.applicationDate,
+      paymentDateIso: payment.paymentVerifiedDate || payment.applicationDate,
+      paymentMethod: "Bank transfer",
+      status: payment.paymentStatusLabel,
+    }
+    try {
+      await downloadPaymentReceiptPdf(receipt, receipt.receiptNumber, templateForm)
+      toast.success("Payment receipt downloaded")
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to download receipt")
+    }
+  }
   const filteredPayments = payments
     .filter((payment) => {
       const matchesSearch = matchesMemberSearch(searchTerm, {
@@ -220,18 +338,17 @@ export default function PaymentMonitoringPage() {
     }
   }
 
-  const formatDate = (dateString: string) => {
-    return new Date(dateString).toLocaleDateString("en-MY", {
-      day: "numeric",
-      month: "short",
-      year: "numeric",
-    })
-  }
+  const formatDate = (dateString: string) => formatIsoDate(dateString)
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-3xl font-bold tracking-tight">Payment</h1>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <h1 className="text-3xl font-bold tracking-tight">
+          Annual Fee Payment History
+        </h1>
+        <Button variant="outline" onClick={() => setTemplateOpen(true)}>
+          Edit receipt template
+        </Button>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -251,7 +368,7 @@ export default function PaymentMonitoringPage() {
       <Card>
         <CardHeader>
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <CardTitle>Payment Records</CardTitle>
+            <CardTitle>All member annual fee payments</CardTitle>
             <div className="flex flex-col gap-2 sm:flex-row">
               <SearchBar
                 value={searchTerm}
@@ -332,6 +449,16 @@ export default function PaymentMonitoringPage() {
                           >
                             <Eye className="h-4 w-4" />
                           </Button>
+                          {payment.paymentStatus === "verified" && (
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-8 w-8"
+                              onClick={() => void downloadGeneratedReceipt(payment)}
+                            >
+                              <Download className="h-4 w-4" />
+                            </Button>
+                          )}
                           {payment.paymentStatus === "pending_verification" && (
                             <>
                               <Button
@@ -391,6 +518,16 @@ export default function PaymentMonitoringPage() {
                       <Eye className="mr-1 h-4 w-4" />
                       View
                     </Button>
+                    {payment.paymentStatus === "verified" && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => void downloadGeneratedReceipt(payment)}
+                      >
+                        <Download className="mr-1 h-4 w-4" />
+                        Receipt
+                      </Button>
+                    )}
                     {payment.paymentStatus === "pending_verification" && (
                       <>
                         <Button
@@ -466,6 +603,17 @@ export default function PaymentMonitoringPage() {
                   </p>
                 </div>
 
+                {selectedPayment.paymentStatus === "verified" && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => void downloadGeneratedReceipt(selectedPayment)}
+                  >
+                    <Download className="mr-2 h-4 w-4" />
+                    Download generated receipt
+                  </Button>
+                )}
+
                 {selectedPayment.proofOfPayment && (
                   <div className="space-y-2">
                     <p className="text-muted-foreground">Proof of Payment</p>
@@ -478,7 +626,7 @@ export default function PaymentMonitoringPage() {
                           rel="noopener noreferrer"
                         >
                           <Eye className="mr-2 h-4 w-4" />
-                          View Receipt
+                          View proof of payment
                         </a>
                       </Button>
                       <Button variant="outline" size="sm" asChild>
@@ -504,6 +652,129 @@ export default function PaymentMonitoringPage() {
         </DialogContent>
       </Dialog>
 
+      <Dialog open={templateOpen} onOpenChange={setTemplateOpen}>
+        <DialogContent className="max-h-[85vh] max-w-2xl overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Edit receipt template</DialogTitle>
+            <DialogDescription>
+              These details appear on generated payment receipts.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-3 py-2">
+            {(
+              [
+                ["title", "Receipt title"],
+                ["englishName", "Society name"],
+                ["malayName", "Malay society name"],
+                ["registrationNumber", "Registration number"],
+                ["address", "Address"],
+                ["email", "Email"],
+                ["website", "Website"],
+                ["note", "Payment note"],
+              ] as const
+            ).map(([key, label]) => (
+              <div key={key} className="space-y-1">
+                <Label htmlFor={`receipt-${key}`}>{label}</Label>
+                <Input
+                  id={`receipt-${key}`}
+                  value={templateForm[key]}
+                  onChange={(event) =>
+                    setTemplateForm((current) => ({
+                      ...current,
+                      [key]: event.target.value,
+                    }))
+                  }
+                />
+              </div>
+            ))}
+            <div className="grid gap-3 rounded-lg border p-3 sm:grid-cols-2">
+              <p className="sm:col-span-2 text-sm font-medium">Treasurer</p>
+              <div className="space-y-1">
+                <Label htmlFor="receipt-treasurerName">Treasurer name</Label>
+                <Input
+                  id="receipt-treasurerName"
+                  value={templateForm.treasurerName}
+                  onChange={(event) =>
+                    setTemplateForm((current) => ({
+                      ...current,
+                      treasurerName: event.target.value,
+                    }))
+                  }
+                />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="receipt-treasurerRole">Treasurer role</Label>
+                <Input
+                  id="receipt-treasurerRole"
+                  value={templateForm.treasurerRole}
+                  onChange={(event) =>
+                    setTemplateForm((current) => ({
+                      ...current,
+                      treasurerRole: event.target.value,
+                    }))
+                  }
+                />
+              </div>
+              <div className="space-y-2 sm:col-span-2">
+                <Label>Treasurer signature</Label>
+                <p className="text-xs text-muted-foreground">
+                  Upload a PNG or JPG signature to appear above the treasurer name.
+                </p>
+                {templateForm.treasurerSignatureUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={`${templateForm.treasurerSignatureUrl}?t=${templateForm.updatedAt ?? ""}`}
+                    alt="Treasurer signature"
+                    className="h-16 rounded-md border bg-white object-contain p-2"
+                  />
+                ) : (
+                  <p className="text-sm text-muted-foreground">No signature uploaded.</p>
+                )}
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={isUploadingSignature}
+                    onClick={() => treasurerSignatureInputRef.current?.click()}
+                  >
+                    {isUploadingSignature ? "Uploading..." : "Upload treasurer signature"}
+                  </Button>
+                  {templateForm.treasurerSignatureUrl ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={isUploadingSignature}
+                      onClick={() => void removeTreasurerSignature()}
+                    >
+                      Remove signature
+                    </Button>
+                  ) : null}
+                </div>
+                <input
+                  ref={treasurerSignatureInputRef}
+                  type="file"
+                  accept="image/png,image/jpeg"
+                  className="hidden"
+                  onChange={(event) => {
+                    const file = event.target.files?.[0]
+                    if (file) void uploadTreasurerSignature(file)
+                    event.target.value = ""
+                  }}
+                />
+              </div>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setTemplateOpen(false)}>
+              Cancel
+            </Button>
+            <Button onClick={() => void saveTemplate()} disabled={isSavingTemplate}>
+              {isSavingTemplate ? "Saving..." : "Save template"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       <Dialog open={actionOpen} onOpenChange={setActionOpen}>
         <DialogContent>
           <DialogHeader>
@@ -512,7 +783,7 @@ export default function PaymentMonitoringPage() {
             </DialogTitle>
             <DialogDescription>
               {actionType === "verify"
-                ? "Confirm that the uploaded payment receipt matches the expected amount."
+                ? "Confirm that the uploaded proof of payment matches the expected amount."
                 : "Provide a reason for rejecting this payment submission."}
             </DialogDescription>
           </DialogHeader>

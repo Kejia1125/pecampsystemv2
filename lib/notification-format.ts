@@ -1,3 +1,5 @@
+import { formatIsoDate } from "@/lib/date-format"
+
 export function formatNotificationTime(dateString: string) {
   const date = new Date(dateString)
   const now = new Date()
@@ -10,5 +12,5 @@ export function formatNotificationTime(dateString: string) {
   if (diffMinutes < 60) return `${diffMinutes}m ago`
   if (diffHours < 24) return `${diffHours}h ago`
   if (diffDays < 7) return `${diffDays}d ago`
-  return date.toLocaleDateString("en-MY", { day: "numeric", month: "short" })
+  return formatIsoDate(date)
 }

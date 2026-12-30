@@ -22,6 +22,7 @@ import {
   compareEventApplicationsByTime,
   compareEventsByDate,
   eventTypeColors,
+  formatEventDate,
   formatEventHostingLabel,
   formatEventTimeRange,
   getEventApplicationTypeBadgeClass,
@@ -31,6 +32,7 @@ import { isEventHistory } from "@/lib/event-history"
 import { StatusBadge } from "@/components/status-badge"
 import { MemberEventRecruitmentActions } from "@/components/member-event-recruitment-actions"
 import { toast } from "sonner"
+import { formatIsoDate, formatIsoDateTime } from "@/lib/date-format"
 import { PortalPageHeader } from "@/components/portal-page-header"
 import { useMemberProfile } from "@/components/member-profile-provider"
 import {
@@ -135,8 +137,8 @@ export default function MemberEventsPage() {
     recruitSpeakers: false,
     recruitVolunteers: false,
   })
-  const [speakerForm, setSpeakerForm] = useState({ topic: "", bio: "", experience: "" })
-  const [volunteerForm, setVolunteerForm] = useState({ role: "", availability: "", skills: "" })
+  const [speakerForm, setSpeakerForm] = useState({ topic: "", bio: "", experience: "", phone: "" })
+  const [volunteerForm, setVolunteerForm] = useState({ role: "", availability: "", skills: "", phone: "" })
 
   const loadEvents = async () => {
     try {
@@ -309,9 +311,10 @@ export default function MemberEventsPage() {
       !newEventForm.time ||
       !newEventForm.endTime ||
       !newEventForm.location ||
-      !newEventForm.type
+      !newEventForm.type ||
+      !newEventForm.capacity
     ) {
-      toast.error("Please fill in all required fields (title, description, type, date, start time, end time, location)")
+      toast.error("Please fill in all required fields (title, description, type, date, start time, end time, location, capacity)")
       return
     }
     const payload = {
@@ -371,7 +374,7 @@ export default function MemberEventsPage() {
   }
 
   const handleSubmitSpeakerApplication = async () => {
-    if (!speakerForm.topic || !applicationEvent) {
+    if (!speakerForm.topic || !speakerForm.phone.trim() || !applicationEvent) {
       toast.error("Please fill in all required fields")
       return
     }
@@ -381,6 +384,7 @@ export default function MemberEventsPage() {
       topic: speakerForm.topic,
       bio: speakerForm.bio,
       experience: speakerForm.experience,
+      phone: speakerForm.phone.trim(),
     }
     const optimistic: EventApplication = {
       id: `local-speaker-${applicationEvent.id}`,
@@ -397,7 +401,7 @@ export default function MemberEventsPage() {
       speakerBio: speakerForm.bio,
       speakerExperience: speakerForm.experience,
     }
-    setSpeakerForm({ topic: "", bio: "", experience: "" })
+    setSpeakerForm({ topic: "", bio: "", experience: "", phone: profile?.phone ?? "" })
     setShowSpeakerDialog(false)
     setApplicationEvent(null)
     handleApplicationSubmitted(optimistic)
@@ -418,7 +422,7 @@ export default function MemberEventsPage() {
   }
 
   const handleSubmitVolunteerApplication = async () => {
-    if (!volunteerForm.role || !applicationEvent) {
+    if (!volunteerForm.role || !volunteerForm.phone.trim() || !applicationEvent) {
       toast.error("Please fill in all required fields")
       return
     }
@@ -428,6 +432,7 @@ export default function MemberEventsPage() {
       role: volunteerForm.role,
       availability: volunteerForm.availability,
       skills: volunteerForm.skills,
+      phone: volunteerForm.phone.trim(),
     }
     const optimistic: EventApplication = {
       id: `local-volunteer-${applicationEvent.id}`,
@@ -444,7 +449,7 @@ export default function MemberEventsPage() {
       volunteerAvailability: volunteerForm.availability,
       volunteerSkills: volunteerForm.skills,
     }
-    setVolunteerForm({ role: "", availability: "", skills: "" })
+    setVolunteerForm({ role: "", availability: "", skills: "", phone: profile?.phone ?? "" })
     setShowVolunteerDialog(false)
     setApplicationEvent(null)
     handleApplicationSubmitted(optimistic)
@@ -464,12 +469,7 @@ export default function MemberEventsPage() {
     }
   }
 
-  const formatDate = (dateString: string) => {
-    const d = new Date(dateString)
-    const days = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
-    const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
-    return `${days[d.getDay()]}, ${months[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}`
-  }
+  const formatDate = (dateString: string) => formatIsoDate(dateString)
 
   const getStatusColor = (status: string) => {
     switch (status) {
@@ -523,11 +523,7 @@ export default function MemberEventsPage() {
             <div className="flex h-5 items-center gap-2 text-muted-foreground">
               <Calendar className="h-4 w-4 shrink-0" />
               <span className="truncate">
-                {new Date(event.date).toLocaleDateString("en-US", {
-                  month: "short",
-                  day: "numeric",
-                  year: "numeric",
-                })}
+                {formatEventDate(event.date)}
               </span>
             </div>
             <div className="flex h-5 items-center gap-2 text-muted-foreground">
@@ -627,12 +623,7 @@ export default function MemberEventsPage() {
             <CardHeader className="pb-3">
               <CardTitle className="flex items-center gap-2 text-lg">
                 <Calendar className="h-5 w-5" />
-                {new Date(date).toLocaleDateString("en-US", {
-                  weekday: "long",
-                  month: "long",
-                  day: "numeric",
-                  year: "numeric",
-                })}
+                {formatEventDate(date)}
               </CardTitle>
             </CardHeader>
             <CardContent>
@@ -904,11 +895,7 @@ export default function MemberEventsPage() {
                       <p className="text-sm text-red-600">Reason: {app.rejectionReason}</p>
                     )}
                     <p className="mt-auto text-xs text-muted-foreground">
-                      Submitted {formatDate(app.submittedAt)} at{" "}
-                      {new Date(app.submittedAt).toLocaleTimeString("en-MY", {
-                        hour: "numeric",
-                        minute: "2-digit",
-                      })}
+                      Submitted {formatIsoDateTime(app.submittedAt)}
                     </p>
                     <Button
                       variant="outline"
@@ -950,13 +937,7 @@ export default function MemberEventsPage() {
                     <p className="font-medium">{activity.title}</p>
                     <p className="text-sm text-muted-foreground">
                       {getMemberActivityTypeLabel(activity.type)}
-                      {activity.date
-                        ? ` · ${new Date(activity.date).toLocaleDateString("en-MY", {
-                            day: "numeric",
-                            month: "short",
-                            year: "numeric",
-                          })}`
-                        : ""}
+                      {activity.date ? ` · ${formatIsoDate(activity.date)}` : ""}
                     </p>
                   </div>
                   <Badge variant="outline" className="w-fit capitalize">
@@ -1121,7 +1102,7 @@ export default function MemberEventsPage() {
           </DialogHeader>
           <div className="grid gap-4 py-4">
             <div className="grid gap-2">
-              <Label htmlFor="event-title">Event Title</Label>
+              <Label htmlFor="event-title">Event Title *</Label>
               <Input
                 id="event-title"
                 placeholder="Enter event title"
@@ -1140,7 +1121,7 @@ export default function MemberEventsPage() {
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="grid gap-2">
-                <Label htmlFor="event-type">Event Type</Label>
+                <Label htmlFor="event-type">Event Type *</Label>
                 <Select value={newEventForm.type} onValueChange={(v) => setNewEventForm({ ...newEventForm, type: v })}>
                   <SelectTrigger id="event-type">
                     <SelectValue placeholder="Select type" />
@@ -1156,7 +1137,7 @@ export default function MemberEventsPage() {
                 </Select>
               </div>
               <div className="grid gap-2">
-                <Label htmlFor="event-capacity">Capacity</Label>
+                <Label htmlFor="event-capacity">Capacity *</Label>
                 <Input
                   id="event-capacity"
                   type="number"
@@ -1167,7 +1148,7 @@ export default function MemberEventsPage() {
               </div>
             </div>
             <div className="grid gap-2">
-              <Label htmlFor="event-date">Start Date</Label>
+              <Label htmlFor="event-date">Start Date *</Label>
               <Input
                 id="event-date"
                 type="date"
@@ -1266,6 +1247,15 @@ export default function MemberEventsPage() {
               />
             </div>
             <div className="space-y-2">
+              <Label htmlFor="speaker-phone">Contact Number *</Label>
+              <Input
+                id="speaker-phone"
+                placeholder="Phone number for contact"
+                value={speakerForm.phone}
+                onChange={(e) => setSpeakerForm({ ...speakerForm, phone: e.target.value })}
+              />
+            </div>
+            <div className="space-y-2">
               <Label htmlFor="speaker-bio">Brief Bio</Label>
               <Textarea
                 id="speaker-bio"
@@ -1288,7 +1278,7 @@ export default function MemberEventsPage() {
             <Button variant="outline" type="button" onClick={() => setShowSpeakerDialog(false)}>Cancel</Button>
             <Button
               onClick={handleSubmitSpeakerApplication}
-              disabled={!speakerForm.topic.trim()}
+              disabled={!speakerForm.topic.trim() || !speakerForm.phone.trim()}
             >
               <Send className="mr-2 h-4 w-4" />
               Submit Application
@@ -1329,6 +1319,15 @@ export default function MemberEventsPage() {
               </Select>
             </div>
             <div className="space-y-2">
+              <Label htmlFor="volunteer-phone">Contact Number *</Label>
+              <Input
+                id="volunteer-phone"
+                placeholder="Phone number for contact"
+                value={volunteerForm.phone}
+                onChange={(e) => setVolunteerForm({ ...volunteerForm, phone: e.target.value })}
+              />
+            </div>
+            <div className="space-y-2">
               <Label htmlFor="volunteer-availability">Availability</Label>
               <Input
                 id="volunteer-availability"
@@ -1351,7 +1350,7 @@ export default function MemberEventsPage() {
             <Button variant="outline" type="button" onClick={() => setShowVolunteerDialog(false)}>Cancel</Button>
             <Button
               onClick={handleSubmitVolunteerApplication}
-              disabled={!volunteerForm.role}
+              disabled={!volunteerForm.role || !volunteerForm.phone.trim()}
             >
               <Send className="mr-2 h-4 w-4" />
               Submit Application

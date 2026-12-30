@@ -3,6 +3,7 @@ import type { RegistrationMembershipType } from "@/lib/membership-config"
 export type MembershipCertificateData = {
   memberName: string
   memberId: string
+  certificateNumber?: string
   membershipType: RegistrationMembershipType
   title?: string
   certifyLine?: string
@@ -70,6 +71,7 @@ export function getCertificateWording(type: RegistrationMembershipType) {
 export function buildCertificateData(input: {
   memberName: string
   memberId: string
+  certificateNumber?: string | null
   membershipType: RegistrationMembershipType
   title?: string | null
   certifyLine?: string | null
@@ -89,6 +91,7 @@ export function buildCertificateData(input: {
   return {
     memberName: input.memberName,
     memberId: input.memberId,
+    certificateNumber: input.certificateNumber?.trim() || input.memberId,
     membershipType: input.membershipType,
     title: input.title?.trim() || wording.title,
     certifyLine: input.certifyLine?.trim() || wording.certifyLine,
@@ -114,6 +117,7 @@ const CERTIFICATE_FONTS = {
   certify: 'italic 69px "Times New Roman", Times, serif',
   name: "bold 81px Arial, Helvetica, sans-serif",
   memberId: "bold 83px Arial, Helvetica, sans-serif",
+  certificateId: "42px Arial, Helvetica, sans-serif",
   society: "69px Calibri, Carlito, sans-serif",
   signatoryName: 'bold 50px "Times New Roman", Times, serif',
   signatoryRole: '47px "Times New Roman", Times, serif',
@@ -131,6 +135,7 @@ function ensureCertificateFonts() {
         document.fonts.load(CERTIFICATE_FONTS.certify),
         document.fonts.load(CERTIFICATE_FONTS.name),
         document.fonts.load(CERTIFICATE_FONTS.memberId),
+        document.fonts.load(CERTIFICATE_FONTS.certificateId),
         document.fonts.load(CERTIFICATE_FONTS.society),
         document.fonts.load(CERTIFICATE_FONTS.signatoryName),
         document.fonts.load(CERTIFICATE_FONTS.signatoryRole),
@@ -238,13 +243,23 @@ export async function renderMembershipCertificateCanvas(
   }
 
   cover(ctx, 620, 880, 1510, 115)
-  cover(ctx, 1160, 1000, 430, 115)
+  cover(ctx, 540, 1000, 1670, 115)
+  cover(ctx, 540, 1118, 1670, 62)
 
   ctx.fillStyle = "#252525"
   ctx.font = CERTIFICATE_FONTS.name
   drawCentered(ctx, data.memberName.toUpperCase(), centerX, 935, 1600)
   ctx.font = CERTIFICATE_FONTS.memberId
-  drawCentered(ctx, `(${data.memberId})`, centerX, 1058, 700)
+  drawCentered(ctx, `(${data.memberId})`, centerX, 1058, 1600)
+  ctx.fillStyle = "#4b5563"
+  ctx.font = CERTIFICATE_FONTS.certificateId
+  drawCentered(
+    ctx,
+    `Certificate ID: ${data.certificateNumber || data.memberId}`,
+    centerX,
+    1146,
+    1600
+  )
 
   if (
     redrawMasterText ||

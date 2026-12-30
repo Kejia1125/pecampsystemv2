@@ -9,6 +9,7 @@ import {
   ALL_MEMBERSHIP_OPTIONS,
   type RegistrationMembershipType,
 } from "@/lib/membership-config"
+import { buildCertificateNumber } from "@/lib/certificate-utils"
 
 export type CertificateWording = {
   title: string
@@ -60,6 +61,8 @@ export function applyCertificateTemplate(
   input: {
     memberName: string
     memberId: string
+    certificateNumber?: string | null
+    issueDate?: Date | string | null
     membershipType: RegistrationMembershipType
   }
 ): MembershipCertificateData {
@@ -70,6 +73,10 @@ export function applyCertificateTemplate(
   return {
     memberName: input.memberName,
     memberId: input.memberId,
+    certificateNumber:
+      input.certificateNumber?.trim().startsWith("PECAMP-")
+        ? input.certificateNumber.trim()
+        : buildCertificateNumber(input.memberId, input.issueDate),
     membershipType: input.membershipType,
     title: wording.title,
     certifyLine: wording.certifyLine,

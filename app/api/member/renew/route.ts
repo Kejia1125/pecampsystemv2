@@ -11,6 +11,7 @@ import {
 } from "@/lib/membership-config"
 import { computeMemberExpiryDate } from "@/lib/member-profile"
 import { saveProofFile } from "@/lib/upload"
+import { getOrdinaryLifetimeEligibility } from "@/lib/membership-eligibility"
 import { notifyAdminPendingRenewal, trySendEmail } from "@/lib/email"
 
 export async function POST(request: Request) {
@@ -21,6 +22,7 @@ export async function POST(request: Request) {
     const formData = await request.formData()
     const paymentRemarks = formData.get("paymentRemarks")?.toString()?.trim() ?? ""
     const proofFile = formData.get("proofOfPayment")
+    const upgradeToLifetime = formData.get("upgradeToLifetime") === "true"
 
     await connectDB()
 
@@ -57,13 +59,22 @@ export async function POST(request: Request) {
 
     if (!(proofFile instanceof File) || proofFile.size === 0) {
       return NextResponse.json(
-        { error: "Payment receipt is required (PDF, JPG, or PNG)" },
+        { error: "Proof of payment is required (PDF, JPG, or PNG)" },
+        { status: 400 }
+      )
+    }
+
+    const eligibility = await getOrdinaryLifetimeEligibility(member)
+    if (upgradeToLifetime && !eligibility.eligible) {
+      return NextResponse.json(
+        { error: "Lifetime membership is available after 3 continuous years of ordinary membership" },
         { status: 400 }
       )
     }
 
     const renewalId = generateRenewalId()
-    const amount = getMembershipFee(member.membershipType)
+    const renewalType = upgradeToLifetime ? "lifetime" : member.membershipType
+    const amount = getMembershipFee(renewalType)
     const currentExpiryDate = computeMemberExpiryDate(
       member.membershipType,
       member.approvalDate ?? member.applicationDate
@@ -75,8 +86,9 @@ export async function POST(request: Request) {
       renewalId,
       icPassport: member.icPassport,
       memberName: member.fullName,
-      membershipType: member.membershipType,
+      membershipType: renewalType,
       amount,
+      upgradeToLifetime,
       currentExpiryDate: currentExpiryDate ?? undefined,
       paymentStatus: "pending_verification",
       proofOfPaymentPath: saved.storedPath,

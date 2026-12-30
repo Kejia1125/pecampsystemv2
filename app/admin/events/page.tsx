@@ -66,6 +66,7 @@ import {
 import {
   compareEventApplicationsByPending,
   compareEventsByDate,
+  formatEventDate,
   formatEventHostingLabel,
   formatEventTimeRange,
   getEventApplicationTypeBadgeClass,
@@ -73,6 +74,7 @@ import {
   toTimeInputValue,
 } from "@/lib/event-utils"
 import { toast } from "sonner"
+import { formatIsoDate } from "@/lib/date-format"
 
 interface EventApplication {
   id: string
@@ -80,6 +82,7 @@ interface EventApplication {
   eventTitle: string
   applicantName: string
   applicantEmail: string
+  applicantPhone?: string
   applicantIcPassport?: string
   applicantInstitution?: string
   applicantMembershipNumber?: string | null
@@ -550,8 +553,15 @@ export default function AdminEventsPage() {
       })
       const data = await res.json()
       if (!res.ok) throw new Error(data.error ?? "Failed to create event")
-      await loadData()
+      setEvents((current) => {
+        const next = current.some((event) => event.id === data.id)
+          ? current.map((event) => (event.id === data.id ? data : event))
+          : [data as Event, ...current]
+        return next
+      })
+      setActiveTab("events")
       toast.success("Event created successfully!")
+      void loadData()
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed to create event")
     } finally {
@@ -594,7 +604,7 @@ export default function AdminEventsPage() {
             </DialogHeader>
             <div className="grid gap-4 py-4">
               <div className="grid gap-2">
-                <Label htmlFor="title">Event Title</Label>
+                <Label htmlFor="title">Event Title *</Label>
                 <Input
                   id="title"
                   placeholder="Enter event title"
@@ -613,7 +623,7 @@ export default function AdminEventsPage() {
               </div>
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="grid gap-2">
-                  <Label htmlFor="type">Event Type</Label>
+                  <Label htmlFor="type">Event Type *</Label>
                   <Select
                     value={createForm.type}
                     onValueChange={(value) => setCreateForm({ ...createForm, type: value as EventType })}
@@ -632,7 +642,7 @@ export default function AdminEventsPage() {
                   </Select>
                 </div>
                 <div className="grid gap-2">
-                  <Label htmlFor="capacity">Capacity</Label>
+                  <Label htmlFor="capacity">Capacity *</Label>
                   <Input
                     id="capacity"
                     type="number"
@@ -643,7 +653,7 @@ export default function AdminEventsPage() {
                 </div>
               </div>
               <div className="grid gap-2">
-                <Label htmlFor="date">Start Date</Label>
+                <Label htmlFor="date">Start Date *</Label>
                 <Input
                   id="date"
                   type="date"
@@ -1066,6 +1076,9 @@ export default function AdminEventsPage() {
                   <div>
                     <h3 className="font-semibold">{selectedApplication.applicantName}</h3>
                     <p className="text-sm text-muted-foreground">{selectedApplication.applicantEmail}</p>
+                    {selectedApplication.applicantPhone && (
+                      <p className="text-sm text-muted-foreground">{selectedApplication.applicantPhone}</p>
+                    )}
                     {selectedApplication.applicantInstitution && (
                       <p className="text-sm text-muted-foreground">{selectedApplication.applicantInstitution}</p>
                     )}
@@ -1075,7 +1088,7 @@ export default function AdminEventsPage() {
                   <ProposalField label="Date" value={formatApplicationDate(selectedApplication.eventDate)} />
                   <ProposalField label="Time" value={selectedApplication.eventTime || "—"} />
                   <ProposalField label="Place" value={selectedApplication.eventLocation || "—"} />
-                  <ProposalField label="Submitted" value={new Date(selectedApplication.submittedAt).toLocaleDateString("en-MY", { day: "numeric", month: "short", year: "numeric" })} />
+                  <ProposalField label="Submitted" value={formatIsoDate(selectedApplication.submittedAt)} />
                 </div>
                 <ProposalDetails application={selectedApplication} />
                 {selectedApplication.status === "rejected" && selectedApplication.rejectionReason && (
@@ -1161,14 +1174,7 @@ export default function AdminEventsPage() {
 }
 
 function formatApplicationDate(value?: string) {
-  if (!value) return "—"
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return value
-  return date.toLocaleDateString("en-MY", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  })
+  return formatIsoDate(value)
 }
 
 function ProposalField({ label, value }: { label: string; value?: string | number | null }) {
@@ -1259,6 +1265,10 @@ function ApplicationCard({
             <span className="truncate">{application.eventLocation || "—"}</span>
           </div>
           <p className="text-muted-foreground">{application.applicantName}</p>
+          <p className="truncate text-muted-foreground">{application.applicantEmail}</p>
+          {application.applicantPhone ? (
+            <p className="text-muted-foreground">{application.applicantPhone}</p>
+          ) : null}
         </div>
         <div className="flex flex-wrap items-center gap-2 pt-2">
           <Button variant="ghost" size="sm" className="ml-auto" onClick={onView}>
@@ -1331,7 +1341,7 @@ function EventCard({
           <div className="flex h-5 items-center gap-2 text-muted-foreground">
             <Calendar className="h-4 w-4 shrink-0" />
             <span className="truncate">
-              {new Date(event.date).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
+              {formatEventDate(event.date)}
             </span>
           </div>
           <div className="flex h-5 items-center gap-2 text-muted-foreground">
@@ -1393,7 +1403,7 @@ function CalendarView({ events, onViewDetails }: { events: Event[]; onViewDetail
       {sortedDates.map((date) => (
         <Card key={date}>
           <CardHeader className="pb-3">
-            <CardTitle className="text-lg">{new Date(date).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" })}</CardTitle>
+            <CardTitle className="text-lg">{formatEventDate(date)}</CardTitle>
           </CardHeader>
           <CardContent>
             <div className="space-y-3">

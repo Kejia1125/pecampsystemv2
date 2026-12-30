@@ -6,6 +6,7 @@ import { PaymentTransactionModel } from "@/lib/models/payment-transaction"
 import { getSession, normalizeIcPassport } from "@/lib/auth"
 import { getMembershipLabel } from "@/lib/membership-config"
 import { formatPaymentMethod, formatPaymentStatus } from "@/lib/payment-config"
+import { buildOfficialReceiptNumber } from "@/lib/receipt-template-shared"
 
 export async function GET() {
   try {
@@ -63,7 +64,11 @@ export async function GET() {
         paymentStatus: member.paymentStatus,
         paymentStatusLabel: formatPaymentStatus(member.paymentStatus),
         rejectionReason: member.paymentRejectionReason,
-        receiptNumber: `RCP-${member.applicationId}`,
+        receiptNumber: buildOfficialReceiptNumber(
+          member.memberId,
+          member.paymentVerifiedDate ?? member.applicationDate,
+          member.applicationId
+        ),
         paymentMethod: transaction?.paymentMethod ?? null,
         paymentMethodLabel: formatPaymentMethod(transaction?.paymentMethod),
         transactionId: transaction?.transactionId ?? null,
@@ -85,7 +90,11 @@ export async function GET() {
         paymentStatus: renewal.paymentStatus,
         paymentStatusLabel: formatPaymentStatus(renewal.paymentStatus),
         rejectionReason: renewal.paymentRejectionReason,
-        receiptNumber: `RCP-${renewal.renewalId}`,
+        receiptNumber: buildOfficialReceiptNumber(
+          member.memberId,
+          renewal.paymentVerifiedDate ?? renewal.submittedDate,
+          renewal.renewalId
+        ),
         paymentMethod: transaction?.paymentMethod ?? null,
         paymentMethodLabel: formatPaymentMethod(transaction?.paymentMethod),
         transactionId: transaction?.transactionId ?? null,

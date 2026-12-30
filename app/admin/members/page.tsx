@@ -47,6 +47,11 @@ import { Textarea } from "@/components/ui/textarea"
 import { Label } from "@/components/ui/label"
 import { Input } from "@/components/ui/input"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip"
 import { cn } from "@/lib/utils"
 import {
   Eye,
@@ -55,7 +60,6 @@ import {
   XCircle,
   Clock,
   Award,
-  Download,
   UserPlus,
   UserCheck,
   UserX,
@@ -78,6 +82,8 @@ import {
   type RegistrationMembershipType,
 } from "@/lib/membership-config"
 import type { MemberEngagementRecord } from "@/lib/member-engagement-types"
+import { formatDisplayDate } from "@/lib/member-profile"
+import { AdminCertificatesPageContent } from "@/app/admin/certificates/page"
 
 type MemberRecord = {
   id: string
@@ -101,6 +107,15 @@ type MemberRecord = {
   gender: string
   occupation: string
   company: string
+  university?: string
+  programmeOfStudy?: string
+  fieldOfStudy?: string
+  academicQualifications?: string
+  professionalBackground?: string
+  fieldOfExpertise?: string
+  memberSince?: string | null
+  memberSinceYear?: number | null
+  consecutiveMembershipYears?: number
   memberActive: boolean
   accountActive: boolean
   memberStatus: "active" | "inactive" | "expired" | "pending" | "suspended"
@@ -109,6 +124,7 @@ type MemberRecord = {
   certificateIssued: boolean
   certificateNumber: string | null
   certificateIssueDate?: string | null
+  studentProof?: { originalName: string; viewUrl: string; mimeType?: string } | null
 }
 
 function getInitials(name: string) {
@@ -126,12 +142,6 @@ function getInitials(name: string) {
   return name.slice(0, 2).toUpperCase()
 }
 
-function formatJoinDate(dateString: string) {
-  const d = new Date(dateString)
-  return `${d.getMonth() + 1}/${d.getDate()}/${d.getFullYear()}`
-}
-
-
 function StatCard({
   title,
   value,
@@ -144,11 +154,11 @@ function StatCard({
   iconClassName: string
 }) {
   return (
-    <Card className="shadow-sm">
-      <CardContent className="p-6">
-        <div className="flex items-start justify-between">
-          <div className="space-y-2">
-            <p className="text-sm font-medium text-muted-foreground">{title}</p>
+    <Card className="h-full shadow-sm">
+      <CardContent className="flex h-full min-h-[132px] p-6">
+        <div className="flex w-full items-start justify-between gap-3">
+          <div className="min-w-0 space-y-2">
+            <p className="min-h-10 text-sm font-medium leading-5 text-muted-foreground">{title}</p>
             <p className="text-3xl font-bold tracking-tight">{value}</p>
           </div>
           <div className={cn("rounded-lg p-3", iconClassName)}>
@@ -183,6 +193,12 @@ const emptyEditForm = () => ({
   occupation: "",
   company: "",
   membershipType: "ordinary" as RegistrationMembershipType,
+  university: "",
+  programmeOfStudy: "",
+  fieldOfStudy: "",
+  academicQualifications: "",
+  professionalBackground: "",
+  fieldOfExpertise: "",
   adminRemarks: "",
 })
 
@@ -197,6 +213,7 @@ function resolveTabFromParam(tab: string | null) {
   if (tab === "pending") return "pending"
   if (tab === "organisations") return "organisations"
   if (tab === "engagement") return "engagement"
+  if (tab === "certificates") return "certificates"
   if (tab === "all" || tab === "all-members") return "all-members"
   return "all-members"
 }
@@ -218,6 +235,28 @@ function AdminMembersPageContent() {
   const [memberEngagement, setMemberEngagement] =
     React.useState<MemberEngagementRecord | null>(null)
   const [engagementLoading, setEngagementLoading] = React.useState(false)
+  const [paymentHistory, setPaymentHistory] = React.useState<
+    {
+      id: string
+      paymentType: "registration" | "renewal"
+      membershipLabel: string
+      amount: number
+      paymentStatusLabel: string
+      submittedDate: string
+      paymentVerifiedDate?: string | null
+    }[]
+  >([])
+  const [paymentHistoryLoading, setPaymentHistoryLoading] = React.useState(false)
+  const [pendingRenewals, setPendingRenewals] = React.useState<
+    {
+      id: string
+      memberName: string
+      email: string
+      membershipLabel: string
+      amount: number
+      applicationDate: string
+    }[]
+  >([])
   const [editOpen, setEditOpen] = React.useState(false)
   const [editForm, setEditForm] = React.useState(emptyEditForm)
   const [isSavingMember, setIsSavingMember] = React.useState(false)
@@ -240,6 +279,9 @@ function AdminMembersPageContent() {
     gender: "",
     occupation: "",
     company: "",
+    academicQualifications: "",
+    professionalBackground: "",
+    fieldOfExpertise: "",
   })
   const [organisations, setOrganisations] = React.useState<string[]>([])
   const [pendingOrganisationReviews, setPendingOrganisationReviews] = React.useState<
@@ -264,18 +306,23 @@ function AdminMembersPageContent() {
   >(null)
   const [isRemovingOrganisation, setIsRemovingOrganisation] = React.useState(false)
 
-  React.useEffect(() => {
-    if (searchParams.get("tab") === "certificates") {
-      router.replace("/admin/certificates")
-    }
-  }, [router, searchParams])
-
   const loadMembers = React.useCallback(async () => {
     try {
       const res = await fetch("/api/admin/applications")
       const data = await res.json()
       if (!res.ok) throw new Error(data.error ?? "Failed to load members")
       setMembers(data)
+      const paymentsRes = await fetch("/api/admin/payments")
+      const paymentsData = await paymentsRes.json()
+      if (paymentsRes.ok && Array.isArray(paymentsData)) {
+        setPendingRenewals(
+          paymentsData.filter(
+            (payment: { paymentType: string; paymentStatus: string }) =>
+              payment.paymentType === "renewal" &&
+              payment.paymentStatus === "pending_verification"
+          )
+        )
+      }
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed to load members")
     } finally {
@@ -326,7 +373,14 @@ function AdminMembersPageContent() {
     (m) => m.status === "pending" && m.paymentStatus === "verified"
   )
   const totalPendingCount =
-    pendingPaymentVerification.length + pendingApproval.length
+    pendingPaymentVerification.length +
+    pendingApproval.length +
+    pendingRenewals.length
+  const activeTypeBreakdown = ALL_MEMBERSHIP_OPTIONS.map((option) => ({
+    label: option.label.replace(" Membership", "").replace(" (Annual)", ""),
+    count: activeMembers.filter((member) => member.membershipType === option.value)
+      .length,
+  }))
   const certificateMembers = approvedMembers.filter((m) => m.certificateIssued)
 
   const memberMatchesSearch = (member: MemberRecord) =>
@@ -393,19 +447,42 @@ function AdminMembersPageContent() {
     }
   }, [detailsOpen, selectedMember])
 
-  const formatDate = (dateString: string) => {
-    return new Date(dateString).toLocaleDateString("en-MY", {
-      day: "numeric",
-      month: "short",
-      year: "numeric",
-    })
-  }
+  React.useEffect(() => {
+    if (!detailsOpen || !selectedMember) {
+      setPaymentHistory([])
+      return
+    }
+
+    let cancelled = false
+    setPaymentHistoryLoading(true)
+    fetch(`/api/admin/members/${selectedMember.id}/payments`)
+      .then(async (res) => {
+        const data = await res.json()
+        if (!res.ok) throw new Error(data.error ?? "Failed to load payment history")
+        if (!cancelled) setPaymentHistory(Array.isArray(data) ? data : [])
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setPaymentHistory([])
+          toast.error(
+            err instanceof Error ? err.message : "Failed to load payment history"
+          )
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setPaymentHistoryLoading(false)
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [detailsOpen, selectedMember])
 
   const formatExpiry = (member: MemberRecord) => {
     if (member.membershipType === "fellowship") return "No expiry"
     if (member.isLifetime) return "Lifetime"
     if (!member.expiryDate) return "—"
-    return formatDate(member.expiryDate)
+    return formatDisplayDate(member.expiryDate)
   }
 
   const resetFellowForm = () => {
@@ -418,6 +495,9 @@ function AdminMembersPageContent() {
       gender: "",
       occupation: "",
       company: "",
+      academicQualifications: "",
+      professionalBackground: "",
+      fieldOfExpertise: "",
     })
   }
 
@@ -486,6 +566,12 @@ function AdminMembersPageContent() {
       occupation: member.occupation,
       company: member.company,
       membershipType: member.membershipType as RegistrationMembershipType,
+      university: member.university ?? "",
+      programmeOfStudy: member.programmeOfStudy ?? "",
+      fieldOfStudy: member.fieldOfStudy ?? "",
+      academicQualifications: member.academicQualifications ?? "",
+      professionalBackground: member.professionalBackground ?? "",
+      fieldOfExpertise: member.fieldOfExpertise ?? "",
       adminRemarks: member.adminRemarks ?? "",
     })
     setDetailsOpen(false)
@@ -501,10 +587,41 @@ function AdminMembersPageContent() {
       !editForm.dateOfBirth.trim() ||
       !editForm.gender.trim() ||
       !editForm.occupation.trim() ||
-      !editForm.company.trim()
+      (editForm.membershipType === "student"
+        ? !editForm.university.trim()
+        : !editForm.company.trim())
     ) {
       toast.error("Please fill in all required member fields")
       return
+    }
+    if (editForm.membershipType === "student") {
+      const startedStudentDetails =
+        editForm.university.trim() ||
+        editForm.programmeOfStudy.trim() ||
+        editForm.fieldOfStudy.trim()
+      if (
+        startedStudentDetails &&
+        (!editForm.university.trim() ||
+          !editForm.programmeOfStudy.trim() ||
+          !editForm.fieldOfStudy.trim())
+      ) {
+        toast.error("Please complete the student academic details")
+        return
+      }
+    } else {
+      const startedProfessionalDetails =
+        editForm.academicQualifications.trim() ||
+        editForm.professionalBackground.trim() ||
+        editForm.fieldOfExpertise.trim()
+      if (
+        startedProfessionalDetails &&
+        (!editForm.academicQualifications.trim() ||
+          !editForm.professionalBackground.trim() ||
+          !editForm.fieldOfExpertise.trim())
+      ) {
+        toast.error("Please complete the academic and professional details")
+        return
+      }
     }
 
     const memberId = selectedMember.id
@@ -515,8 +632,17 @@ function AdminMembersPageContent() {
       dateOfBirth: editForm.dateOfBirth,
       gender: editForm.gender,
       occupation: editForm.occupation.trim(),
-      company: editForm.company.trim(),
+      company:
+        editForm.membershipType === "student"
+          ? editForm.university.trim()
+          : editForm.company.trim(),
       membershipType: editForm.membershipType,
+      university: editForm.university.trim(),
+      programmeOfStudy: editForm.programmeOfStudy.trim(),
+      fieldOfStudy: editForm.fieldOfStudy.trim(),
+      academicQualifications: editForm.academicQualifications.trim(),
+      professionalBackground: editForm.professionalBackground.trim(),
+      fieldOfExpertise: editForm.fieldOfExpertise.trim(),
       adminRemarks: editForm.adminRemarks.trim(),
     }
     const previousMembers = members
@@ -532,6 +658,12 @@ function AdminMembersPageContent() {
               gender: payload.gender,
               occupation: payload.occupation,
               company: payload.company,
+              university: payload.university,
+              programmeOfStudy: payload.programmeOfStudy,
+              fieldOfStudy: payload.fieldOfStudy,
+              academicQualifications: payload.academicQualifications,
+              professionalBackground: payload.professionalBackground,
+              fieldOfExpertise: payload.fieldOfExpertise,
               membershipType: payload.membershipType,
               membershipLabel:
                 ALL_MEMBERSHIP_OPTIONS.find(
@@ -651,45 +783,6 @@ function AdminMembersPageContent() {
       setMembers(previousMembers)
       toast.error(err instanceof Error ? err.message : "Action failed")
     }
-  }
-
-  const handleExport = () => {
-    const rows = approvedMembers.map((m) => ({
-      Name: m.name,
-      Email: m.email,
-      "Member ID": m.memberId ?? "",
-      "IC/Passport": m.icPassport,
-      "Membership Type": m.membershipLabel,
-      Status: m.memberActive ? "Active" : "Expired",
-      "Join Date": formatJoinDate(m.approvalDate ?? m.applicationDate),
-      "Application Reference": m.applicationId,
-    }))
-
-    if (rows.length === 0) {
-      toast.error("No members to export")
-      return
-    }
-
-    const headers = Object.keys(rows[0]!)
-    const csv = [
-      headers.join(","),
-      ...rows.map((row) =>
-        headers
-          .map((h) => `"${String(row[h as keyof typeof row]).replace(/"/g, '""')}"`)
-          .join(",")
-      ),
-    ].join("\n")
-
-    const blob = new Blob([csv], { type: "text/csv" })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement("a")
-    a.href = url
-    a.download = `pecamp-members-${new Date().toISOString().slice(0, 10)}.csv`
-    document.body.appendChild(a)
-    a.click()
-    document.body.removeChild(a)
-    URL.revokeObjectURL(url)
-    toast.success("Members exported successfully")
   }
 
   const handleReviewOrganisation = async (reviewId: string) => {
@@ -920,26 +1013,36 @@ function AdminMembersPageContent() {
             <UserPlus className="mr-2 h-4 w-4" />
             Add Fellow
           </Button>
-          <Button variant="outline" onClick={handleExport}>
-            <Download className="mr-2 h-4 w-4" />
-            Export
-          </Button>
         </div>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+      <div className="grid items-stretch gap-4 sm:grid-cols-2 lg:grid-cols-5">
         <StatCard
           title="Total Members"
           value={approvedMembers.length}
           icon={Users}
           iconClassName="bg-primary/10 text-primary"
         />
-        <StatCard
-          title="Active Members"
-          value={activeMembers.length}
-          icon={UserCheck}
-          iconClassName="bg-primary/10 text-primary"
-        />
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <div className="h-full">
+              <StatCard
+                title="Active Members"
+                value={activeMembers.length}
+                icon={UserCheck}
+                iconClassName="bg-primary/10 text-primary"
+              />
+            </div>
+          </TooltipTrigger>
+          <TooltipContent side="bottom" className="max-w-xs space-y-1 px-3 py-2">
+            <p className="font-medium">Active members by type</p>
+            {activeTypeBreakdown.map((entry) => (
+              <p key={entry.label}>
+                {entry.label}: {entry.count}
+              </p>
+            ))}
+          </TooltipContent>
+        </Tooltip>
         <StatCard
           title="Inactive Members"
           value={inactiveMembers.length}
@@ -962,7 +1065,15 @@ function AdminMembersPageContent() {
 
       <Tabs
         value={activeTab}
-        onValueChange={setActiveTab}
+        onValueChange={(value) => {
+          setActiveTab(value)
+          const params = new URLSearchParams(searchParams.toString())
+          if (value === "all-members") params.delete("tab")
+          else params.set("tab", value)
+          if (value !== "certificates") params.delete("issue")
+          const query = params.toString()
+          router.replace(query ? `/admin/members?${query}` : "/admin/members")
+        }}
         className="space-y-6"
       >
         <TabsList className="inline-flex h-auto w-full justify-start gap-2 rounded-none border-0 bg-transparent p-0 shadow-none">
@@ -985,6 +1096,9 @@ function AdminMembersPageContent() {
           </TabsTrigger>
           <TabsTrigger value="engagement" className={tabTriggerClass}>
             Engagement
+          </TabsTrigger>
+          <TabsTrigger value="certificates" className={tabTriggerClass}>
+            Certificates
           </TabsTrigger>
         </TabsList>
 
@@ -1038,28 +1152,28 @@ function AdminMembersPageContent() {
                 </div>
               ) : (
                 <div className="overflow-x-auto">
-                  <Table>
+                  <Table className="table-fixed">
                     <TableHeader>
                       <TableRow className="hover:bg-transparent border-b">
-                        <TableHead className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                        <TableHead className="w-[28%] text-xs font-medium uppercase tracking-wide text-muted-foreground">
                           Member
                         </TableHead>
-                        <TableHead className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                        <TableHead className="w-[12%] text-xs font-medium uppercase tracking-wide text-muted-foreground">
                           Member ID
                         </TableHead>
-                        <TableHead className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                        <TableHead className="w-[18%] text-xs font-medium uppercase tracking-wide text-muted-foreground">
                           Membership
                         </TableHead>
-                        <TableHead className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                        <TableHead className="w-[110px] text-xs font-medium uppercase tracking-wide text-muted-foreground">
                           Status
                         </TableHead>
-                        <TableHead className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                        <TableHead className="w-[12%] text-xs font-medium uppercase tracking-wide text-muted-foreground">
                           Join Date
                         </TableHead>
-                        <TableHead className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                        <TableHead className="w-[12%] text-xs font-medium uppercase tracking-wide text-muted-foreground">
                           Certificate
                         </TableHead>
-                        <TableHead className="text-right text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                        <TableHead className="w-[8%] text-right text-xs font-medium uppercase tracking-wide text-muted-foreground">
                           Actions
                         </TableHead>
                       </TableRow>
@@ -1090,9 +1204,11 @@ function AdminMembersPageContent() {
                               {member.membershipLabel}
                             </Badge>
                           </TableCell>
-                          <TableCell>{getMembershipStatusBadge(member)}</TableCell>
                           <TableCell>
-                            {formatJoinDate(
+                            {getMembershipStatusBadge(member)}
+                          </TableCell>
+                          <TableCell>
+                            {formatDisplayDate(
                               member.approvalDate ?? member.applicationDate
                             )}
                           </TableCell>
@@ -1108,7 +1224,7 @@ function AdminMembersPageContent() {
                                 size="sm"
                                 className="h-8 gap-1.5 font-normal"
                                 onClick={() =>
-                                  router.push(`/admin/certificates?issue=${member.id}`)
+                                  router.push(`/admin/members?tab=certificates&issue=${member.id}`)
                                 }
                                 disabled={
                                   !member.memberActive ||
@@ -1138,7 +1254,15 @@ function AdminMembersPageContent() {
             <Card className="border shadow-sm">
               <CardHeader>
                 <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                  <h2 className="text-lg font-semibold">Pending Applications</h2>
+                  <div>
+                    <h2 className="text-lg font-semibold">
+                      Pending Membership Approvals
+                    </h2>
+                    <p className="text-sm text-muted-foreground">
+                      {pendingApproval.length} new registrations ·{" "}
+                      {pendingRenewals.length} renewal requests
+                    </p>
+                  </div>
                   <SearchBar
                     value={searchTerm}
                     onChange={setSearchTerm}
@@ -1217,10 +1341,11 @@ function AdminMembersPageContent() {
                 <div className="space-y-4">
                   <div>
                     <h2 className="text-lg font-semibold">
-                      Awaiting Membership Approval
+                      New Registrations
                     </h2>
                     <p className="text-sm text-muted-foreground">
-                      Payment verified — approve or reject these applications.
+                      Payment verified — approve or reject these new membership
+                      applications.
                     </p>
                   </div>
 
@@ -1289,6 +1414,52 @@ function AdminMembersPageContent() {
                               Approve
                             </Button>
                           </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <div className="space-y-4">
+                  <div>
+                    <h2 className="text-lg font-semibold">Renewal Requests</h2>
+                    <p className="text-sm text-muted-foreground">
+                      Renewal payments waiting for verification.
+                    </p>
+                  </div>
+                  {pendingRenewals.length === 0 ? (
+                    <div className="rounded-lg border border-dashed py-8 text-center text-sm text-muted-foreground">
+                      No renewal requests awaiting review.
+                    </div>
+                  ) : (
+                    <div className="space-y-3">
+                      {pendingRenewals.map((renewal) => (
+                        <div
+                          key={renewal.id}
+                          className="flex flex-col gap-4 rounded-xl border border-sky-100/80 bg-sky-50/40 p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between"
+                        >
+                          <div className="min-w-0 flex-1 space-y-2">
+                            <div>
+                              <p className="font-semibold">{renewal.memberName}</p>
+                              <p className="text-sm text-muted-foreground">
+                                {renewal.email}
+                              </p>
+                            </div>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <Badge className="rounded-full border border-border/60 bg-white/80 font-normal text-foreground hover:bg-white/80 dark:bg-muted/80 dark:hover:bg-muted/80">
+                                {renewal.membershipLabel}
+                              </Badge>
+                              <Badge className={paymentStatusBadgeClass}>
+                                Renewal Pending - RM{renewal.amount.toFixed(2)}
+                              </Badge>
+                            </div>
+                          </div>
+                          <Button asChild className={cn("shrink-0", primaryActionBtnClass)}>
+                            <Link href="/admin/payments">
+                              <FileText className="mr-2 h-4 w-4" />
+                              Review Renewal
+                            </Link>
+                          </Button>
                         </div>
                       ))}
                     </div>
@@ -1421,6 +1592,7 @@ function AdminMembersPageContent() {
         )}
 
         {activeTab === "engagement" && <AdminMemberEngagement />}
+        {activeTab === "certificates" && <AdminCertificatesPageContent />}
       </Tabs>
 
       <Dialog open={detailsOpen} onOpenChange={setDetailsOpen}>
@@ -1437,82 +1609,263 @@ function AdminMembersPageContent() {
                   Application reference: {selectedMember.applicationId}
                 </DialogDescription>
               </DialogHeader>
-              <div className="grid gap-4 text-sm sm:grid-cols-2">
+              <div className="space-y-5 text-sm">
                 <div>
-                  <p className="text-muted-foreground">Full Name</p>
-                  <p className="font-medium">{selectedMember.name}</p>
-                </div>
-                <div>
-                  <p className="text-muted-foreground">Member ID</p>
-                  <p className="font-medium font-mono">{selectedMember.memberId ?? "—"}</p>
-                </div>
-                <div>
-                  <p className="text-muted-foreground">IC/Passport</p>
-                  <p className="font-medium">{selectedMember.icPassport}</p>
-                </div>
-                <div>
-                  <p className="text-muted-foreground">Email</p>
-                  <p className="font-medium">{selectedMember.email}</p>
-                </div>
-                <div>
-                  <p className="text-muted-foreground">Phone</p>
-                  <p className="font-medium">{selectedMember.phone}</p>
-                </div>
-                <div>
-                  <p className="text-muted-foreground">Membership Type</p>
-                  <p className="font-medium">{selectedMember.membershipLabel}</p>
-                </div>
-                <div>
-                  <p className="text-muted-foreground">Payment Amount</p>
-                  <p className="font-medium">
-                    RM{selectedMember.paymentAmount.toFixed(2)}
+                  <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                    Personal details
                   </p>
-                </div>
-                <div>
-                  <p className="text-muted-foreground">Date of Birth</p>
-                  <p className="font-medium">{selectedMember.dateOfBirth}</p>
-                </div>
-                <div>
-                  <p className="text-muted-foreground">Gender</p>
-                  <p className="font-medium capitalize">{selectedMember.gender}</p>
-                </div>
-                <div>
-                  <p className="text-muted-foreground">Occupation</p>
-                  <p className="font-medium">{selectedMember.occupation}</p>
-                </div>
-                <div>
-                  <p className="text-muted-foreground">Organisation</p>
-                  <p className="font-medium">{selectedMember.company}</p>
-                </div>
-                <div>
-                  <p className="text-muted-foreground">
-                    {selectedMember.status === "pending"
-                      ? "Application Date"
-                      : "Join Date"}
-                  </p>
-                  <p className="font-medium">
-                    {formatJoinDate(
-                      selectedMember.status === "pending"
-                        ? selectedMember.applicationDate
-                        : selectedMember.approvalDate ??
-                            selectedMember.applicationDate
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <div>
+                      <p className="text-muted-foreground">Full Name</p>
+                      <p className="font-medium">{selectedMember.name}</p>
+                    </div>
+                    <div>
+                      <p className="text-muted-foreground">Member ID</p>
+                      <p className="font-medium font-mono">{selectedMember.memberId ?? "—"}</p>
+                    </div>
+                    <div>
+                      <p className="text-muted-foreground">IC/Passport</p>
+                      <p className="font-medium">{selectedMember.icPassport}</p>
+                    </div>
+                    <div>
+                      <p className="text-muted-foreground">Email</p>
+                      <p className="font-medium break-all">{selectedMember.email}</p>
+                    </div>
+                    <div>
+                      <p className="text-muted-foreground">Phone</p>
+                      <p className="font-medium">{selectedMember.phone}</p>
+                    </div>
+                    <div>
+                      <p className="text-muted-foreground">Date of Birth</p>
+                      <p className="font-medium">{selectedMember.dateOfBirth}</p>
+                    </div>
+                    <div>
+                      <p className="text-muted-foreground">Gender</p>
+                      <p className="font-medium capitalize">{selectedMember.gender}</p>
+                    </div>
+                    <div>
+                      <p className="text-muted-foreground">Occupation</p>
+                      <p className="font-medium">{selectedMember.occupation}</p>
+                    </div>
+                    {selectedMember.membershipType === "student" ? (
+                      <>
+                        <div className="sm:col-span-2">
+                          <p className="text-muted-foreground">University</p>
+                          <p className="font-medium">
+                            {selectedMember.university || selectedMember.company || "—"}
+                          </p>
+                        </div>
+                        <div>
+                          <p className="text-muted-foreground">Programme of Study</p>
+                          <p className="font-medium">
+                            {selectedMember.programmeOfStudy || "—"}
+                          </p>
+                        </div>
+                        <div>
+                          <p className="text-muted-foreground">
+                            Relevant Field of Study
+                          </p>
+                          <p className="font-medium">
+                            {selectedMember.fieldOfStudy || "—"}
+                          </p>
+                        </div>
+                      </>
+                    ) : (
+                      <>
+                        <div className="sm:col-span-2">
+                          <p className="text-muted-foreground">Organisation</p>
+                          <p className="font-medium">{selectedMember.company}</p>
+                        </div>
+                        <div className="sm:col-span-2">
+                          <p className="text-muted-foreground">
+                            Academic Qualifications
+                          </p>
+                          <p className="font-medium">
+                            {selectedMember.academicQualifications || "—"}
+                          </p>
+                        </div>
+                        <div className="sm:col-span-2">
+                          <p className="text-muted-foreground">
+                            Professional Background
+                          </p>
+                          <p className="font-medium">
+                            {selectedMember.professionalBackground || "—"}
+                          </p>
+                        </div>
+                        <div className="sm:col-span-2">
+                          <p className="text-muted-foreground">
+                            Relevant Field of Expertise
+                          </p>
+                          <p className="font-medium">
+                            {selectedMember.fieldOfExpertise || "—"}
+                          </p>
+                        </div>
+                      </>
                     )}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-muted-foreground">Membership Status</p>
-                  <div className="mt-1">
-                    {getMembershipStatusBadge(selectedMember)}
                   </div>
                 </div>
                 <div>
-                  <p className="text-muted-foreground">Expires</p>
-                  <p className="font-medium">
-                    {selectedMember.status === "pending"
-                      ? "—"
-                      : formatExpiry(selectedMember)}
+                  <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                    Membership details
                   </p>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <div>
+                      <p className="text-muted-foreground">Membership Type</p>
+                      <p className="font-medium">{selectedMember.membershipLabel}</p>
+                    </div>
+                    <div>
+                      <p className="text-muted-foreground">Membership Status</p>
+                      <div className="mt-1">
+                        {getMembershipStatusBadge(selectedMember)}
+                      </div>
+                    </div>
+                    <div>
+                      <p className="text-muted-foreground">
+                        {selectedMember.status === "pending"
+                          ? "Application Date"
+                          : "Join Date"}
+                      </p>
+                      <p className="font-medium">
+                        {formatDisplayDate(
+                          selectedMember.status === "pending"
+                            ? selectedMember.applicationDate
+                            : selectedMember.approvalDate ??
+                                selectedMember.applicationDate
+                        )}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-muted-foreground">Expires</p>
+                      <p className="font-medium">
+                        {selectedMember.status === "pending"
+                          ? "—"
+                          : formatExpiry(selectedMember)}
+                      </p>
+                    </div>
+                    {selectedMember.membershipType === "lifetime" && (
+                      <>
+                        <div>
+                          <p className="text-muted-foreground">
+                            Active Member Since
+                          </p>
+                          <p className="font-medium">
+                            {selectedMember.memberSince
+                              ? `${formatDisplayDate(selectedMember.memberSince)} (${selectedMember.memberSinceYear})`
+                              : "—"}
+                          </p>
+                        </div>
+                        <div>
+                          <p className="text-muted-foreground">
+                            Consecutive Years of Membership
+                          </p>
+                          <p className="font-medium">
+                            {selectedMember.consecutiveMembershipYears ?? "—"}
+                          </p>
+                        </div>
+                      </>
+                    )}
+                    <div>
+                      <p className="text-muted-foreground">Payment Amount</p>
+                      <p className="font-medium">
+                        RM{selectedMember.paymentAmount.toFixed(2)}
+                      </p>
+                    </div>
+                    {selectedMember.membershipType === "student" && (
+                      <div className="sm:col-span-2">
+                        <p className="text-muted-foreground">Student Status Proof</p>
+                        {selectedMember.studentProof ? (
+                          <div className="mt-2 space-y-2">
+                            <p className="font-medium">
+                              {selectedMember.studentProof.originalName}
+                            </p>
+                            <div className="flex flex-wrap gap-2">
+                              <Button variant="outline" size="sm" asChild>
+                                <a
+                                  href={selectedMember.studentProof.viewUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                >
+                                  <Eye className="mr-2 h-4 w-4" />
+                                  View student proof
+                                </a>
+                              </Button>
+                              <Button variant="outline" size="sm" asChild>
+                                <a
+                                  href={`${selectedMember.studentProof.viewUrl}?download=1`}
+                                  download
+                                >
+                                  Download
+                                </a>
+                              </Button>
+                            </div>
+                            {(selectedMember.studentProof.mimeType?.startsWith("image/") ||
+                              /\.(jpg|jpeg|png)$/i.test(
+                                selectedMember.studentProof.originalName
+                              ) ||
+                              /\.(jpg|jpeg|png)$/i.test(
+                                selectedMember.studentProof.viewUrl
+                              )) && (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img
+                                src={selectedMember.studentProof.viewUrl}
+                                alt="Student status proof"
+                                className="max-h-64 rounded-lg border object-contain"
+                              />
+                            )}
+                          </div>
+                        ) : (
+                          <p className="font-medium">Not uploaded</p>
+                        )}
+                      </div>
+                    )}
+                  </div>
                 </div>
+              </div>
+              <div>
+                <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                  Annual fee payment history
+                </p>
+                {paymentHistoryLoading ? (
+                  <p className="text-sm text-muted-foreground">
+                    Loading payment history...
+                  </p>
+                ) : paymentHistory.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">
+                    No annual fee payments recorded.
+                  </p>
+                ) : (
+                  <div className="space-y-2">
+                    {paymentHistory.map((payment) => (
+                      <div
+                        key={payment.id}
+                        className="flex flex-col gap-1 rounded-lg border p-3 sm:flex-row sm:items-center sm:justify-between"
+                      >
+                        <div>
+                          <p className="font-medium">
+                            {payment.paymentType === "renewal"
+                              ? "Renewal"
+                              : "Registration"}{" "}
+                            · {payment.membershipLabel}
+                          </p>
+                          <p className="text-xs text-muted-foreground">
+                            Submitted {formatDisplayDate(payment.submittedDate)}
+                            {payment.paymentVerifiedDate
+                              ? ` · Verified ${formatDisplayDate(payment.paymentVerifiedDate)}`
+                              : ""}
+                          </p>
+                        </div>
+                        <div className="text-sm">
+                          <p className="font-medium">
+                            RM{payment.amount.toFixed(2)}
+                          </p>
+                          <p className="text-muted-foreground">
+                            {payment.paymentStatusLabel}
+                          </p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
               {selectedMember.paymentRemarks && (
                 <div>
@@ -1606,19 +1959,20 @@ function AdminMembersPageContent() {
             <DialogTitle>Edit Member Information</DialogTitle>
           </DialogHeader>
           {selectedMember && (
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid items-start gap-4 sm:grid-cols-2">
               <div className="space-y-2">
                 <Label>Member ID</Label>
-                <Input value={selectedMember.memberId ?? "—"} disabled />
+                <Input className="w-full" value={selectedMember.memberId ?? "—"} disabled />
               </div>
               <div className="space-y-2">
                 <Label>IC/Passport</Label>
-                <Input value={selectedMember.icPassport} disabled />
+                <Input className="w-full" value={selectedMember.icPassport} disabled />
               </div>
-              <div className="space-y-2 sm:col-span-2">
+              <div className="space-y-2">
                 <Label htmlFor="editFullName">Full Name *</Label>
                 <Input
                   id="editFullName"
+                  className="w-full"
                   value={editForm.fullName}
                   onChange={(e) =>
                     setEditForm((prev) => ({ ...prev, fullName: e.target.value }))
@@ -1629,6 +1983,7 @@ function AdminMembersPageContent() {
                 <Label htmlFor="editEmail">Email *</Label>
                 <Input
                   id="editEmail"
+                  className="w-full"
                   type="email"
                   value={editForm.email}
                   onChange={(e) =>
@@ -1640,6 +1995,7 @@ function AdminMembersPageContent() {
                 <Label htmlFor="editPhone">Phone *</Label>
                 <Input
                   id="editPhone"
+                  className="w-full"
                   value={editForm.phone}
                   onChange={(e) =>
                     setEditForm((prev) => ({ ...prev, phone: e.target.value }))
@@ -1650,6 +2006,7 @@ function AdminMembersPageContent() {
                 <Label htmlFor="editDob">Date of Birth *</Label>
                 <Input
                   id="editDob"
+                  className="w-full"
                   type="date"
                   value={editForm.dateOfBirth}
                   onChange={(e) =>
@@ -1665,7 +2022,7 @@ function AdminMembersPageContent() {
                     setEditForm((prev) => ({ ...prev, gender: value }))
                   }
                 >
-                  <SelectTrigger>
+                  <SelectTrigger className="w-full">
                     <SelectValue placeholder="Select gender" />
                   </SelectTrigger>
                   <SelectContent>
@@ -1678,6 +2035,7 @@ function AdminMembersPageContent() {
                 <Label htmlFor="editOccupation">Occupation *</Label>
                 <Input
                   id="editOccupation"
+                  className="w-full"
                   value={editForm.occupation}
                   onChange={(e) =>
                     setEditForm((prev) => ({ ...prev, occupation: e.target.value }))
@@ -1695,7 +2053,7 @@ function AdminMembersPageContent() {
                     }))
                   }
                 >
-                  <SelectTrigger>
+                  <SelectTrigger className="w-full">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -1707,7 +2065,8 @@ function AdminMembersPageContent() {
                   </SelectContent>
                 </Select>
               </div>
-              <div className="sm:col-span-2">
+              {editForm.membershipType !== "student" && (
+              <div className="space-y-2">
                 <OrganisationField
                   id="editCompany"
                   value={editForm.company}
@@ -1716,10 +2075,113 @@ function AdminMembersPageContent() {
                   }
                 />
               </div>
+              )}
+              {editForm.membershipType === "student" ? (
+                <>
+                  <div className="space-y-2 sm:col-span-2">
+                    <Label htmlFor="editUniversity">University *</Label>
+                    <Input
+                      id="editUniversity"
+                      className="w-full"
+                      value={editForm.university}
+                      onChange={(e) =>
+                        setEditForm((prev) => ({
+                          ...prev,
+                          university: e.target.value,
+                        }))
+                      }
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="editProgramme">Programme of Study *</Label>
+                    <Input
+                      id="editProgramme"
+                      className="w-full"
+                      value={editForm.programmeOfStudy}
+                      onChange={(e) =>
+                        setEditForm((prev) => ({
+                          ...prev,
+                          programmeOfStudy: e.target.value,
+                        }))
+                      }
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="editFieldOfStudy">
+                      Relevant Field of Study *
+                    </Label>
+                    <Input
+                      id="editFieldOfStudy"
+                      className="w-full"
+                      value={editForm.fieldOfStudy}
+                      onChange={(e) =>
+                        setEditForm((prev) => ({
+                          ...prev,
+                          fieldOfStudy: e.target.value,
+                        }))
+                      }
+                    />
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div className="space-y-2 sm:col-span-2">
+                    <Label htmlFor="editAcademic">
+                      Academic Qualifications *
+                    </Label>
+                    <Textarea
+                      id="editAcademic"
+                      className="w-full"
+                      rows={3}
+                      value={editForm.academicQualifications}
+                      onChange={(e) =>
+                        setEditForm((prev) => ({
+                          ...prev,
+                          academicQualifications: e.target.value,
+                        }))
+                      }
+                    />
+                  </div>
+                  <div className="space-y-2 sm:col-span-2">
+                    <Label htmlFor="editProfessional">
+                      Professional Background *
+                    </Label>
+                    <Textarea
+                      id="editProfessional"
+                      className="w-full"
+                      rows={3}
+                      value={editForm.professionalBackground}
+                      onChange={(e) =>
+                        setEditForm((prev) => ({
+                          ...prev,
+                          professionalBackground: e.target.value,
+                        }))
+                      }
+                    />
+                  </div>
+                  <div className="space-y-2 sm:col-span-2">
+                    <Label htmlFor="editExpertise">
+                      Relevant Field of Expertise *
+                    </Label>
+                    <Input
+                      id="editExpertise"
+                      className="w-full"
+                      value={editForm.fieldOfExpertise}
+                      onChange={(e) =>
+                        setEditForm((prev) => ({
+                          ...prev,
+                          fieldOfExpertise: e.target.value,
+                        }))
+                      }
+                    />
+                  </div>
+                </>
+              )}
               <div className="space-y-2 sm:col-span-2">
                 <Label htmlFor="editRemarks">Admin Remarks</Label>
                 <Textarea
                   id="editRemarks"
+                  className="w-full"
                   rows={3}
                   value={editForm.adminRemarks}
                   onChange={(e) =>
@@ -1862,6 +2324,51 @@ function AdminMembersPageContent() {
               <div className="space-y-2 sm:col-span-2">
                 <Label>Membership Type</Label>
                 <Input value="Fellowship" readOnly />
+              </div>
+              <div className="space-y-2 sm:col-span-2">
+                <Label htmlFor="fellowAcademic">Academic Qualifications *</Label>
+                <Textarea
+                  id="fellowAcademic"
+                  rows={3}
+                  value={fellowForm.academicQualifications}
+                  onChange={(e) =>
+                    setFellowForm({
+                      ...fellowForm,
+                      academicQualifications: e.target.value,
+                    })
+                  }
+                />
+              </div>
+              <div className="space-y-2 sm:col-span-2">
+                <Label htmlFor="fellowProfessional">
+                  Professional Background *
+                </Label>
+                <Textarea
+                  id="fellowProfessional"
+                  rows={3}
+                  value={fellowForm.professionalBackground}
+                  onChange={(e) =>
+                    setFellowForm({
+                      ...fellowForm,
+                      professionalBackground: e.target.value,
+                    })
+                  }
+                />
+              </div>
+              <div className="space-y-2 sm:col-span-2">
+                <Label htmlFor="fellowExpertise">
+                  Relevant Field of Expertise *
+                </Label>
+                <Input
+                  id="fellowExpertise"
+                  value={fellowForm.fieldOfExpertise}
+                  onChange={(e) =>
+                    setFellowForm({
+                      ...fellowForm,
+                      fieldOfExpertise: e.target.value,
+                    })
+                  }
+                />
               </div>
             </div>
           )}

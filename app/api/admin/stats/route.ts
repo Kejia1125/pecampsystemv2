@@ -6,15 +6,23 @@ import { EventApplicationModel } from "@/lib/models/event-application"
 import { EventModel } from "@/lib/models/event"
 import { EventRegistrationModel } from "@/lib/models/event-registration"
 import { ForumThreadModel } from "@/lib/models/forum-thread"
-import { serializeEventApplication } from "@/lib/event-utils"
+import { serializeEventApplication, withApplicantContact } from "@/lib/event-utils"
+import {
+  getMemberSearchIndex,
+  lookupMemberSearchProfile,
+} from "@/lib/member-search-index"
 import {
   ALL_MEMBERSHIP_OPTIONS,
+  getMembershipShortLabel,
   type RegistrationMembershipType,
 } from "@/lib/membership-config"
+import { formatApprovalStatus, formatPaymentStatus } from "@/lib/payment-config"
 import { hasFullMemberAccess } from "@/lib/member-access"
+import { formatIsoDate } from "@/lib/date-format"
 import { denyUnlessAdmin } from "@/lib/admin-auth"
 import { OrganisationReviewModel } from "@/lib/models/organisation-review"
 import { sendMembershipRenewalReminders } from "@/lib/membership-reminders"
+import { isEventHistory } from "@/lib/event-history"
 
 const CHART_COLORS = [
   "#76C046",
@@ -95,7 +103,7 @@ function formatEventChartLabel(title: string, date: string) {
   const parsed = new Date(date)
   const stamp = Number.isNaN(parsed.getTime())
     ? ""
-    : parsed.toLocaleDateString("en-MY", { day: "numeric", month: "short" })
+    : formatIsoDate(parsed)
   return shortenLabel(stamp ? `${title} (${stamp})` : title, 28)
 }
 
@@ -223,6 +231,8 @@ export async function GET() {
     const pendingRenewals = renewals.filter(
       (r) => r.paymentStatus === "pending_verification"
     )
+    const pendingNewRegistrations = pendingApproval.length
+    const pendingRenewalRequests = pendingRenewals.length
     const pendingEventApplications = eventApplications.filter(
       (a) => a.status === "pending"
     )
@@ -251,23 +261,39 @@ export async function GET() {
         id: app._id.toString(),
         name: app.fullName,
         email: app.email,
+        memberId: app.memberId ?? null,
         membershipType: app.membershipType,
+        membershipLabel: getMembershipShortLabel(app.membershipType),
         approvalStatus: app.approvalStatus,
+        approvalStatusLabel: formatApprovalStatus(app.approvalStatus),
         paymentStatus: app.paymentStatus,
+        paymentStatusLabel: formatPaymentStatus(app.paymentStatus),
         applicationDate: app.applicationDate,
       }))
 
     const eventById = new Map(events.map((event) => [event.eventId, event]))
+    const memberIndex = await getMemberSearchIndex()
     const recentEventApplications = eventApplications
       .filter((a) => a.status === "pending")
+      .map((app) =>
+        withApplicantContact(
+          serializeEventApplication(app, eventById.get(app.eventId ?? "")),
+          lookupMemberSearchProfile(memberIndex, app.applicantIcPassport)
+        )
+      )
+      .filter((application) => {
+        if (!application.eventDate) return true
+        return !isEventHistory({ status: "upcoming", date: application.eventDate })
+      })
       .slice(0, 5)
-      .map((app) => serializeEventApplication(app, eventById.get(app.eventId ?? "")))
 
     return NextResponse.json({
       totalMembers: approvedMembers.length,
       activeMembers: activeMembers.length,
       inactiveMembers: inactiveMembers.length,
-      pendingApplications: pendingApproval.length,
+      pendingApplications: pendingNewRegistrations + pendingRenewalRequests,
+      pendingNewRegistrations,
+      pendingRenewalRequests,
       pendingPayments: pendingPayments.length + pendingRenewals.length,
       pendingEventApplications: pendingEventApplications.length,
       pendingOrganisations,

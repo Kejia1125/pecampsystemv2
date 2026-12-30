@@ -55,7 +55,7 @@ export default function TermsPage() {
         <p>
           Annual memberships expire one year after the approval date. Lifetime and fellowship
           memberships do not expire. Annual members may renew through the member portal by
-          submitting a renewal payment and receipt. After a renewal payment is verified, the
+          submitting a renewal payment and proof of payment. After a renewal payment is verified, the
           membership period is extended.
         </p>
         <p>

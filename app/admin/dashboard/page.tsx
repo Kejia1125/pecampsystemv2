@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { cn } from "@/lib/utils"
+import { formatIsoDate } from "@/lib/date-format"
 import {
   Users,
   UserCheck,
@@ -45,6 +46,7 @@ import {
   OrganisationBarChart,
 } from "@/components/analysis-charts"
 import type { Event } from "@/lib/types"
+import { isEventHistory } from "@/lib/event-history"
 import {
   compareEventsByDate,
   formatEventTimeRange,
@@ -58,6 +60,7 @@ type EventApplication = {
   eventTitle: string
   applicantName: string
   applicantEmail: string
+  applicantPhone?: string
   type: "new_event" | "speaker" | "volunteer"
   status: string
   submittedAt: string
@@ -72,6 +75,8 @@ type DashboardStats = {
   activeMembers: number
   inactiveMembers: number
   pendingApplications: number
+  pendingNewRegistrations: number
+  pendingRenewalRequests: number
   pendingPayments: number
   pendingEventApplications: number
   pendingOrganisations: number
@@ -80,9 +85,13 @@ type DashboardStats = {
     id: string
     name: string
     email: string
+    memberId: string | null
     membershipType: string
+    membershipLabel: string
     approvalStatus: string
+    approvalStatusLabel: string
     paymentStatus: string
+    paymentStatusLabel: string
     applicationDate: string
   }[]
   recentEventApplications: EventApplication[]
@@ -111,20 +120,23 @@ function DashboardStatCard({
   icon: Icon,
   iconClassName,
   href,
+  detail,
 }: {
   title: string
   value: string | number
   icon: LucideIcon
   iconClassName: string
   href?: string
+  detail?: string
 }) {
   const card = (
-    <Card className={cn(href && "transition-colors hover:border-primary/30")}>
-      <CardContent className="p-6">
-        <div className="flex items-start justify-between">
-          <div className="space-y-2">
-            <p className="text-sm font-medium text-muted-foreground">{title}</p>
+    <Card className={cn("h-full", href && "transition-colors hover:border-primary/30")}>
+      <CardContent className="flex h-full min-h-[148px] p-6">
+        <div className="flex w-full items-start justify-between gap-3">
+          <div className="min-w-0 space-y-2">
+            <p className="min-h-10 text-sm font-medium leading-5 text-muted-foreground">{title}</p>
             <p className="text-3xl font-bold tracking-tight">{value}</p>
+            <p className="min-h-8 text-xs leading-4 text-muted-foreground">{detail ?? ""}</p>
           </div>
           <div className={cn("rounded-lg p-3", iconClassName)}>
             <Icon className="h-6 w-6" />
@@ -137,7 +149,7 @@ function DashboardStatCard({
   if (!href) return card
 
   return (
-    <Link href={href} className="block">
+    <Link href={href} className="block h-full">
       {card}
     </Link>
   )
@@ -164,7 +176,7 @@ function QuickActionCard({
     <Link
       href={href}
       className={cn(
-        "group flex h-full items-start gap-3 rounded-xl border p-4 transition-colors",
+        "group flex h-full min-h-[112px] items-start gap-3 rounded-xl border p-4 transition-colors",
         pending
           ? "border-amber-200 bg-amber-50/70 hover:border-amber-300 hover:bg-amber-50 dark:border-amber-900/70 dark:bg-amber-950/25 dark:hover:border-amber-800 dark:hover:bg-amber-950/40"
           : "border-border bg-card hover:border-primary/30 hover:bg-muted/40"
@@ -182,7 +194,9 @@ function QuickActionCard({
             </Badge>
           ) : null}
         </div>
-        <p className="mt-1 text-sm text-muted-foreground">{description}</p>
+        <p className="mt-1 line-clamp-2 min-h-10 text-sm leading-5 text-muted-foreground">
+          {description}
+        </p>
       </div>
       <ArrowRight className="mt-1 h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
     </Link>
@@ -207,7 +221,9 @@ export default function AdminDashboard() {
         setUpcomingEvents(
           eventsData
             .filter(
-              (e: Event) => e.status === "upcoming" || e.status === "ongoing"
+              (e: Event) =>
+                (e.status === "upcoming" || e.status === "ongoing") &&
+                !isEventHistory(e)
             )
             .sort((a: Event, b: Event) => compareEventsByDate(a, b, "asc"))
         )
@@ -243,13 +259,7 @@ export default function AdminDashboard() {
     }
   }
 
-  const formatDate = (dateString: string) => {
-    return new Date(dateString).toLocaleDateString("en-MY", {
-      day: "numeric",
-      month: "short",
-      year: "numeric",
-    })
-  }
+  const formatDate = (dateString: string) => formatIsoDate(dateString)
 
   return (
     <div className="space-y-6">
@@ -270,7 +280,7 @@ export default function AdminDashboard() {
         </div>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid items-stretch gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <DashboardStatCard
           title="Total Members"
           value={isLoading ? "..." : stats?.totalMembers ?? 0}
@@ -297,6 +307,11 @@ export default function AdminDashboard() {
           icon={UserPlus}
           iconClassName="bg-orange-500/10 text-orange-600"
           href="/admin/members?tab=pending"
+          detail={
+            isLoading
+              ? undefined
+              : `${stats?.pendingNewRegistrations ?? 0} new registrations · ${stats?.pendingRenewalRequests ?? 0} renewal requests`
+          }
         />
         <DashboardStatCard
           title="Pending Payment Verification"
@@ -342,7 +357,7 @@ export default function AdminDashboard() {
           </p>
         </CardHeader>
         <CardContent className="pt-6">
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="grid items-stretch gap-3 sm:grid-cols-2 xl:grid-cols-4">
             <QuickActionCard
               href="/admin/payments"
               title="Review payments"
@@ -354,7 +369,7 @@ export default function AdminDashboard() {
             <QuickActionCard
               href="/admin/members?tab=pending"
               title="Approve applications"
-              description="Review paid membership applications."
+              description="Review new registrations and renewal requests."
               icon={UserPlus}
               iconClassName="bg-orange-500/10 text-orange-600"
               count={stats?.pendingApplications}
@@ -376,7 +391,7 @@ export default function AdminDashboard() {
               count={stats?.pendingOrganisations}
             />
             <QuickActionCard
-              href="/admin/certificates"
+              href="/admin/members?tab=certificates"
               title="Certificates"
               description="Issue certificates and update the master template."
               icon={Award}
@@ -407,8 +422,8 @@ export default function AdminDashboard() {
         </CardContent>
       </Card>
 
-      <div className="grid gap-6 lg:grid-cols-7">
-        <Card className="overflow-hidden border-emerald-100 dark:border-emerald-900/60 lg:col-span-4">
+      <div className="grid items-stretch gap-6 lg:grid-cols-7">
+        <Card className="h-full overflow-hidden border-emerald-100 dark:border-emerald-900/60 lg:col-span-4">
           <CardHeader className="space-y-0 bg-gradient-to-r from-emerald-50 via-sky-50 to-amber-50 dark:from-emerald-950/50 dark:via-sky-950/40 dark:to-amber-950/30">
             <CardTitle className="flex items-center gap-2">
               <TrendingUp className="h-5 w-5 text-emerald-600" />
@@ -420,7 +435,7 @@ export default function AdminDashboard() {
           </CardContent>
         </Card>
 
-        <Card className="overflow-hidden border-sky-100 dark:border-sky-900/60 lg:col-span-3">
+        <Card className="h-full overflow-hidden border-sky-100 dark:border-sky-900/60 lg:col-span-3">
           <CardHeader className="space-y-0 bg-gradient-to-r from-sky-50 via-violet-50 to-rose-50 dark:from-sky-950/50 dark:via-violet-950/40 dark:to-rose-950/30">
             <CardTitle className="flex items-center gap-2">
               <Activity className="h-5 w-5 text-sky-600" />
@@ -449,8 +464,8 @@ export default function AdminDashboard() {
         </CardContent>
       </Card>
 
-      <div className="grid gap-6 lg:grid-cols-7">
-        <Card className="overflow-hidden border-sky-100 dark:border-sky-900/60 lg:col-span-4">
+      <div className="grid items-stretch gap-6 lg:grid-cols-7">
+        <Card className="h-full overflow-hidden border-sky-100 dark:border-sky-900/60 lg:col-span-4">
           <CardHeader className="space-y-0 bg-gradient-to-r from-sky-50 via-emerald-50 to-amber-50 dark:from-sky-950/50 dark:via-emerald-950/40 dark:to-amber-950/30">
             <CardTitle className="flex items-center gap-2">
               <Activity className="h-5 w-5 text-sky-600" />
@@ -462,7 +477,7 @@ export default function AdminDashboard() {
           </CardContent>
         </Card>
 
-        <Card className="overflow-hidden border-amber-100 dark:border-amber-900/60 lg:col-span-3">
+        <Card className="h-full overflow-hidden border-amber-100 dark:border-amber-900/60 lg:col-span-3">
           <CardHeader className="space-y-0 bg-gradient-to-r from-amber-50 via-orange-50 to-rose-50 dark:from-amber-950/50 dark:via-orange-950/40 dark:to-rose-950/30">
             <CardTitle className="flex items-center gap-2">
               <Mic className="h-5 w-5 text-amber-600" />
@@ -479,8 +494,8 @@ export default function AdminDashboard() {
         </Card>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-2">
-        <Card className="overflow-hidden border-rose-100 dark:border-rose-900/60">
+      <div className="grid items-stretch gap-6 lg:grid-cols-2">
+        <Card className="h-full overflow-hidden border-rose-100 dark:border-rose-900/60">
           <CardHeader className="space-y-0 bg-gradient-to-r from-rose-50 via-violet-50 to-sky-50 dark:from-rose-950/50 dark:via-violet-950/40 dark:to-sky-950/30">
             <CardTitle className="flex items-center gap-2">
               <Users className="h-5 w-5 text-rose-600" />
@@ -492,7 +507,7 @@ export default function AdminDashboard() {
           </CardContent>
         </Card>
 
-        <Card className="overflow-hidden border-emerald-100 dark:border-emerald-900/60">
+        <Card className="h-full overflow-hidden border-emerald-100 dark:border-emerald-900/60">
           <CardHeader className="space-y-0 bg-gradient-to-r from-emerald-50 via-teal-50 to-sky-50 dark:from-emerald-950/50 dark:via-teal-950/40 dark:to-sky-950/30">
             <CardTitle className="flex items-center gap-2">
               <CreditCard className="h-5 w-5 text-emerald-600" />
@@ -607,6 +622,9 @@ export default function AdminDashboard() {
                       <p className="font-medium">{application.applicantName}</p>
                       <p className="text-sm text-muted-foreground truncate">
                         {application.applicantEmail}
+                        {application.applicantPhone
+                          ? ` · ${application.applicantPhone}`
+                          : ""}
                       </p>
                       <div className="mt-1 flex flex-wrap items-center gap-2">
                         <Badge
@@ -647,7 +665,7 @@ export default function AdminDashboard() {
           <CardHeader className="flex flex-row items-center justify-between space-y-0">
             <CardTitle>Recent Registrations</CardTitle>
             <Button variant="ghost" size="sm" asChild>
-              <Link href="/admin/members?tab=pending">
+              <Link href="/admin/members">
                 View All
                 <ArrowRight className="ml-1 h-4 w-4" />
               </Link>
@@ -661,51 +679,60 @@ export default function AdminDashboard() {
                 No registrations yet
               </p>
             ) : (
-              <div className="space-y-4">
-                {stats.recentApplications.map((application) => (
-                  <Link
-                    key={application.id}
-                    href="/admin/members?tab=pending"
-                    className="flex items-center justify-between gap-4 rounded-lg border border-border p-4 transition-colors hover:bg-muted/40"
-                  >
-                    <div className="flex items-center gap-4 min-w-0">
-                      <Avatar className="shrink-0">
-                        <AvatarFallback>
-                          {application.name
-                            .split(" ")
-                            .map((n) => n[0])
-                            .join("")}
-                        </AvatarFallback>
-                      </Avatar>
-                      <div className="min-w-0">
-                        <p className="font-medium truncate">{application.name}</p>
-                        <p className="text-sm text-muted-foreground truncate">
-                          {application.email}
-                        </p>
-                        <p className="text-xs text-muted-foreground mt-1">
-                          Registered {formatDate(application.applicationDate)}
-                        </p>
-                      </div>
-                    </div>
-                    <div className="flex flex-col items-end gap-2 shrink-0">
-                      <Badge variant="outline" className="capitalize">
-                        {application.membershipType}
-                      </Badge>
-                      <Badge
-                        variant="secondary"
-                        className={
-                          application.paymentStatus === "verified"
-                            ? "text-green-700"
-                            : "text-amber-700"
-                        }
-                      >
-                        {application.paymentStatus === "verified"
-                          ? "Payment Verified"
-                          : "Payment Pending"}
-                      </Badge>
-                    </div>
-                  </Link>
-                ))}
+              <div className="overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Member</TableHead>
+                      <TableHead>Type</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead>Registered</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {stats.recentApplications.map((application) => (
+                      <TableRow key={application.id}>
+                        <TableCell>
+                          <Link
+                            href="/admin/members"
+                            className="flex items-center gap-3 min-w-0"
+                          >
+                            <Avatar className="h-9 w-9 shrink-0">
+                              <AvatarFallback className="text-xs">
+                                {application.name
+                                  .split(" ")
+                                  .map((n) => n[0])
+                                  .join("")}
+                              </AvatarFallback>
+                            </Avatar>
+                            <div className="min-w-0">
+                              <p className="font-medium truncate">{application.name}</p>
+                              <p className="text-xs text-muted-foreground truncate">
+                                {application.memberId || application.email}
+                              </p>
+                            </div>
+                          </Link>
+                        </TableCell>
+                        <TableCell>
+                          <Badge variant="outline">{application.membershipLabel}</Badge>
+                        </TableCell>
+                        <TableCell>
+                          <div className="space-y-1">
+                            <p className="text-sm font-medium">
+                              {application.approvalStatusLabel}
+                            </p>
+                            <p className="text-xs text-muted-foreground">
+                              {application.paymentStatusLabel}
+                            </p>
+                          </div>
+                        </TableCell>
+                        <TableCell className="whitespace-nowrap text-sm">
+                          {formatDate(application.applicationDate)}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
               </div>
             )}
           </CardContent>

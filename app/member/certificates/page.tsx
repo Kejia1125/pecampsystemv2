@@ -95,9 +95,11 @@ export default function MemberCertificatesPage() {
         memberName:
           currentProfile.certificateRecipientName || currentProfile.fullName,
         memberId:
-          currentProfile.certificateMemberId ||
           currentProfile.memberId ||
+          currentProfile.certificateMemberId ||
           currentProfile.icPassport,
+        certificateNumber: currentProfile.certificateNumber,
+        issueDate: currentProfile.certificateIssueDate,
         membershipType: currentProfile.membershipType,
       })
     : null

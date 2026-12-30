@@ -24,6 +24,7 @@ import { Mic, HandHeart, Send, CheckCircle2 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { toast } from "sonner"
 import { formatEventTimeRange } from "@/lib/event-utils"
+import { useMemberProfile } from "@/components/member-profile-provider"
 import type { Event } from "@/lib/types"
 
 type EventApplication = {
@@ -62,13 +63,15 @@ export function MemberEventRecruitmentActions({
   size = "sm",
   mode = "both",
 }: MemberEventRecruitmentActionsProps) {
+  const { profile } = useMemberProfile()
   const [showSpeakerDialog, setShowSpeakerDialog] = React.useState(false)
   const [showVolunteerDialog, setShowVolunteerDialog] = React.useState(false)
-  const [speakerForm, setSpeakerForm] = React.useState({ topic: "", bio: "", experience: "" })
+  const [speakerForm, setSpeakerForm] = React.useState({ topic: "", bio: "", experience: "", phone: "" })
   const [volunteerForm, setVolunteerForm] = React.useState({
     role: "",
     availability: "",
     skills: "",
+    phone: "",
   })
   const [localSpeakerApplied, setLocalSpeakerApplied] = React.useState(false)
   const [localVolunteerApplied, setLocalVolunteerApplied] = React.useState(false)
@@ -106,8 +109,8 @@ export function MemberEventRecruitmentActions({
   }
 
   const handleSpeakerSubmit = () => {
-    if (!speakerForm.topic.trim()) {
-      toast.error("Please enter a proposed topic")
+    if (!speakerForm.topic.trim() || !speakerForm.phone.trim()) {
+      toast.error("Please enter a proposed topic and contact number")
       return
     }
     const optimistic: EventApplication = {
@@ -131,8 +134,9 @@ export function MemberEventRecruitmentActions({
       topic: speakerForm.topic,
       bio: speakerForm.bio,
       experience: speakerForm.experience,
+      phone: speakerForm.phone.trim(),
     }
-    setSpeakerForm({ topic: "", bio: "", experience: "" })
+    setSpeakerForm({ topic: "", bio: "", experience: "", phone: "" })
     setShowSpeakerDialog(false)
     setLocalSpeakerApplied(true)
     onApplied?.(optimistic)
@@ -141,8 +145,8 @@ export function MemberEventRecruitmentActions({
   }
 
   const handleVolunteerSubmit = () => {
-    if (!volunteerForm.role) {
-      toast.error("Please select a volunteer role")
+    if (!volunteerForm.role || !volunteerForm.phone.trim()) {
+      toast.error("Please select a volunteer role and enter a contact number")
       return
     }
     const optimistic: EventApplication = {
@@ -166,8 +170,9 @@ export function MemberEventRecruitmentActions({
       role: volunteerForm.role,
       availability: volunteerForm.availability,
       skills: volunteerForm.skills,
+      phone: volunteerForm.phone.trim(),
     }
-    setVolunteerForm({ role: "", availability: "", skills: "" })
+    setVolunteerForm({ role: "", availability: "", skills: "", phone: "" })
     setShowVolunteerDialog(false)
     setLocalVolunteerApplied(true)
     onApplied?.(optimistic)
@@ -241,10 +246,22 @@ export function MemberEventRecruitmentActions({
         speakerOpen || volunteerOpen ? (
           <div className="grid gap-2">
             {speakerOpen
-              ? roleCard("speaker", true, hasSpeakerApp, () => setShowSpeakerDialog(true))
+              ? roleCard("speaker", true, hasSpeakerApp, () => {
+                  setSpeakerForm((current) => ({
+                    ...current,
+                    phone: current.phone || profile?.phone || "",
+                  }))
+                  setShowSpeakerDialog(true)
+                })
               : null}
             {volunteerOpen
-              ? roleCard("volunteer", true, hasVolunteerApp, () => setShowVolunteerDialog(true))
+              ? roleCard("volunteer", true, hasVolunteerApp, () => {
+                  setVolunteerForm((current) => ({
+                    ...current,
+                    phone: current.phone || profile?.phone || "",
+                  }))
+                  setShowVolunteerDialog(true)
+                })
               : null}
           </div>
         ) : null
@@ -253,9 +270,21 @@ export function MemberEventRecruitmentActions({
           variant={(mode === "speaker" ? hasSpeakerApp : hasVolunteerApp) ? "secondary" : "outline"}
           size={size}
           disabled={mode === "speaker" ? hasSpeakerApp : hasVolunteerApp}
-          onClick={() =>
-            mode === "speaker" ? setShowSpeakerDialog(true) : setShowVolunteerDialog(true)
-          }
+          onClick={() => {
+            if (mode === "speaker") {
+              setSpeakerForm((current) => ({
+                ...current,
+                phone: current.phone || profile?.phone || "",
+              }))
+              setShowSpeakerDialog(true)
+              return
+            }
+            setVolunteerForm((current) => ({
+              ...current,
+              phone: current.phone || profile?.phone || "",
+            }))
+            setShowVolunteerDialog(true)
+          }}
         >
           {mode === "speaker" ? (
             <Mic className="mr-1 h-3.5 w-3.5" />
@@ -294,6 +323,15 @@ export function MemberEventRecruitmentActions({
               />
             </div>
             <div className="space-y-2">
+              <Label htmlFor={`speaker-phone-${event.id}`}>Contact Number *</Label>
+              <Input
+                id={`speaker-phone-${event.id}`}
+                placeholder="Phone number for contact"
+                value={speakerForm.phone}
+                onChange={(e) => setSpeakerForm({ ...speakerForm, phone: e.target.value })}
+              />
+            </div>
+            <div className="space-y-2">
               <Label htmlFor={`speaker-bio-${event.id}`}>Brief Bio</Label>
               <Textarea
                 id={`speaker-bio-${event.id}`}
@@ -322,7 +360,7 @@ export function MemberEventRecruitmentActions({
             </Button>
             <Button
               onClick={handleSpeakerSubmit}
-              disabled={!speakerForm.topic.trim()}
+              disabled={!speakerForm.topic.trim() || !speakerForm.phone.trim()}
             >
               <Send className="mr-2 h-4 w-4" />
               Submit Application
@@ -371,6 +409,17 @@ export function MemberEventRecruitmentActions({
               </Select>
             </div>
             <div className="space-y-2">
+              <Label htmlFor={`volunteer-phone-${event.id}`}>Contact Number *</Label>
+              <Input
+                id={`volunteer-phone-${event.id}`}
+                placeholder="Phone number for contact"
+                value={volunteerForm.phone}
+                onChange={(e) =>
+                  setVolunteerForm({ ...volunteerForm, phone: e.target.value })
+                }
+              />
+            </div>
+            <div className="space-y-2">
               <Label htmlFor={`volunteer-availability-${event.id}`}>Availability</Label>
               <Input
                 id={`volunteer-availability-${event.id}`}
@@ -398,7 +447,7 @@ export function MemberEventRecruitmentActions({
             </Button>
             <Button
               onClick={handleVolunteerSubmit}
-              disabled={!volunteerForm.role}
+              disabled={!volunteerForm.role || !volunteerForm.phone.trim()}
             >
               <Send className="mr-2 h-4 w-4" />
               Submit Application

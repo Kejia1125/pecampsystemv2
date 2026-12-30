@@ -179,6 +179,99 @@ function nextCertificateNumber(existingNumbers) {
   return `PECAMP-2026-M${String(max + 1).padStart(3, "0")}`
 }
 
+function dummyBackground(person) {
+  if (person.membershipType === "student") {
+    return {
+      university: person.company,
+      programmeOfStudy: person.programmeOfStudy || "Bachelor of Chemical Engineering",
+      fieldOfStudy: person.fieldOfStudy || "Chemical Engineering",
+    }
+  }
+  return {
+    academicQualifications:
+      person.academicQualifications || "Bachelor of Engineering (Chemical)",
+    professionalBackground:
+      person.professionalBackground ||
+      `${person.occupation} with experience in chemical process operations.`,
+    fieldOfExpertise: person.fieldOfExpertise || "Process safety and chemical engineering",
+  }
+}
+
+function buildStudentProofPdf(fullName, university) {
+  const text = [
+    "PECAMP Student Status Proof",
+    `Name: ${fullName}`,
+    `University: ${university}`,
+    "This dummy document confirms current student status.",
+  ].join(" | ")
+  const stream = `BT /F1 12 Tf 50 740 Td (${text.replace(/[()\\]/g, "")}) Tj ET`
+  const objects = [
+    "1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj",
+    "2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj",
+    "3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >> endobj",
+    `4 0 obj << /Length ${stream.length} >> stream\n${stream}\nendstream endobj`,
+    "5 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> endobj",
+  ]
+  let pdf = "%PDF-1.1\n"
+  const offsets = [0]
+  for (const object of objects) {
+    offsets.push(Buffer.byteLength(pdf))
+    pdf += `${object}\n`
+  }
+  const xref = Buffer.byteLength(pdf)
+  pdf += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`
+  for (let i = 1; i <= objects.length; i += 1) {
+    pdf += `${String(offsets[i]).padStart(10, "0")} 00000 n \n`
+  }
+  pdf += `trailer << /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`
+  return Buffer.from(pdf)
+}
+
+async function storeStudentProof(db, person, university) {
+  const filename = `dummy-student-${person.key}.pdf`
+  const key = `proofs/${filename}`
+  const data = buildStudentProofPdf(person.fullName, university)
+  await db.collection("storedfiles").updateOne(
+    { key },
+    {
+      $set: {
+        key,
+        filename,
+        mimeType: "application/pdf",
+        originalName: `${person.fullName} student proof.pdf`,
+        size: data.length,
+        data,
+        updatedAt: new Date(),
+      },
+      $setOnInsert: { createdAt: new Date() },
+    },
+    { upsert: true }
+  )
+  return {
+    studentProofPath: key,
+    studentProofOriginalName: `${person.fullName} student proof.pdf`,
+    studentProofMimeType: "application/pdf",
+  }
+}
+
+async function applyDummyConsistency(db, person, existing) {
+  const background = dummyBackground(person)
+  const update = { ...background }
+  if (person.membershipType === "student") {
+    const university = person.company
+    update.university = university
+    update.company = university
+    Object.assign(update, await storeStudentProof(db, person, university))
+  }
+  await db.collection("membershipapplications").updateOne(
+    { email: person.email },
+    { $set: update }
+  )
+  if (person.membershipType === "student") {
+    await ensureOrganisation(db, update.company)
+  }
+}
+
 async function ensureOrganisation(db, name) {
   const normalizedName = name.trim().toLowerCase()
   await db.collection("organisations").updateOne(
@@ -266,7 +359,8 @@ async function main() {
   for (const person of DUMMY_MEMBERS) {
     const existing = await db.collection("membershipapplications").findOne({ email: person.email })
     if (existing) {
-      membersByKey[person.key] = existing
+      await applyDummyConsistency(db, person, existing)
+      membersByKey[person.key] = await db.collection("membershipapplications").findOne({ email: person.email })
       continue
     }
 
@@ -289,6 +383,7 @@ async function main() {
       gender: person.gender,
       occupation: person.occupation,
       company: person.company,
+      ...dummyBackground(person),
       membershipType: person.membershipType,
       passwordHash,
       mustSetPassword: false,
@@ -312,6 +407,9 @@ async function main() {
     }
     if (memberId) doc.memberId = memberId
 
+    if (person.membershipType === "student") {
+      Object.assign(doc, await storeStudentProof(db, person, person.company))
+    }
     const result = await db.collection("membershipapplications").insertOne(doc)
     membersByKey[person.key] = { ...doc, _id: result.insertedId }
     created.members += 1

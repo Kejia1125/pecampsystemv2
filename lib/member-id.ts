@@ -1,5 +1,6 @@
 import { MembershipApplicationModel } from "@/lib/models/membership-application"
 import type { RegistrationMembershipType } from "@/lib/membership-config"
+import { buildCertificateNumber } from "@/lib/certificate-utils"
 
 const MEMBER_ID_PREFIX: Record<RegistrationMembershipType, string> = {
   fellowship: "F",
@@ -73,6 +74,38 @@ export async function ensureMemberIds() {
     })
   }
   await backfillPromise
+  await syncCertificateIds()
+}
+
+async function syncCertificateIds() {
+  const members = await MembershipApplicationModel.find({
+    approvalStatus: "approved",
+    memberId: { $exists: true, $nin: [null, ""] },
+  })
+    .select(
+      "_id memberId certificateIssued certificateMemberId certificateNumber certificateIssueDate"
+    )
+    .lean()
+
+  for (const member of members) {
+    const memberId = String(member.memberId).trim().toUpperCase()
+    const updates: Record<string, string> = {}
+    if (member.certificateMemberId !== memberId) {
+      updates.certificateMemberId = memberId
+    }
+    if (member.certificateIssued) {
+      const certificateNumber = buildCertificateNumber(
+        memberId,
+        member.certificateIssueDate
+      )
+      if (member.certificateNumber !== certificateNumber) {
+        updates.certificateNumber = certificateNumber
+      }
+    }
+    if (Object.keys(updates).length > 0) {
+      await MembershipApplicationModel.updateOne({ _id: member._id }, { $set: updates })
+    }
+  }
 }
 
 async function backfillMissingMemberIds() {

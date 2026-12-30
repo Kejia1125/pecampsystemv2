@@ -19,6 +19,7 @@ import { PortalStatCard } from "@/components/portal-stat-card"
 import { StatusBadge } from "@/components/status-badge"
 import { useMemberProfile } from "@/components/member-profile-provider"
 import { toast } from "sonner"
+import { formatIsoDate } from "@/lib/date-format"
 import {
   buildPaymentReceipt,
   downloadPaymentReceiptPdf,
@@ -42,12 +43,7 @@ import {
 } from "lucide-react"
 
 function formatDate(dateString: string) {
-  const d = new Date(dateString)
-  const months = [
-    "Jan", "Feb", "Mar", "Apr", "May", "Jun",
-    "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
-  ]
-  return `${months[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}`
+  return formatIsoDate(dateString)
 }
 
 function getPaymentStatusBadge(payment: MemberPaymentRecord) {

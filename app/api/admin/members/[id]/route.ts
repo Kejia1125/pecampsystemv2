@@ -17,6 +17,14 @@ import {
   findExistingMemberByEmail,
 } from "@/lib/existing-account"
 import { assignMemberIdIfMissing } from "@/lib/member-id"
+import { buildCertificateNumber } from "@/lib/certificate-utils"
+import {
+  applyBackgroundFields,
+  getBackgroundFieldError,
+  readBackgroundFields,
+  serializeBackgroundFields,
+} from "@/lib/membership-background"
+import { getMembershipTenure } from "@/lib/membership-eligibility"
 
 function serializeMember(app: {
   _id: { toString(): string }
@@ -30,6 +38,15 @@ function serializeMember(app: {
   gender: string
   occupation: string
   company: string
+  university?: string
+  programmeOfStudy?: string
+  fieldOfStudy?: string
+  academicQualifications?: string
+  professionalBackground?: string
+  fieldOfExpertise?: string
+  studentProofPath?: string
+  studentProofOriginalName?: string
+  studentProofMimeType?: string
   membershipType: RegistrationMembershipType
   applicationDate: Date
   approvalStatus: string
@@ -51,7 +68,12 @@ function serializeMember(app: {
     gender: app.gender,
     occupation: app.occupation,
     company: app.company,
+    ...serializeBackgroundFields(app),
     membershipType: app.membershipType,
+    memberSince: getMembershipTenure(app.applicationDate).memberSince,
+    memberSinceYear: getMembershipTenure(app.applicationDate).memberSinceYear,
+    consecutiveMembershipYears: getMembershipTenure(app.applicationDate)
+      .consecutiveYears,
     membershipLabel: getMembershipLabel(app.membershipType),
     applicationDate: app.applicationDate,
     approvalStatus: app.approvalStatus,
@@ -62,6 +84,13 @@ function serializeMember(app: {
     paymentStatusLabel: formatPaymentStatus(app.paymentStatus),
     paymentAmount: app.paymentAmount,
     accountActive: app.accountActive,
+    studentProof: app.studentProofPath
+      ? {
+          originalName: app.studentProofOriginalName ?? "Student proof",
+          viewUrl: `/api/uploads/proofs/${app.studentProofPath.split("/").pop()}`,
+          mimeType: app.studentProofMimeType,
+        }
+      : null,
   }
 }
 
@@ -131,6 +160,7 @@ export async function PATCH(
       accountActive?: boolean
       adminRemarks?: string
     }
+    const backgroundFields = readBackgroundFields(body as Record<string, unknown>)
 
     if (fullName !== undefined) {
       if (!fullName.trim()) {
@@ -180,10 +210,23 @@ export async function PATCH(
       application.occupation = occupation.trim()
     }
     if (company !== undefined) {
-      if (!company.trim()) {
-        return NextResponse.json({ error: "Organisation is required" }, { status: 400 })
+      const nextType = membershipType ?? application.membershipType
+      const companyValue =
+        nextType === "student"
+          ? backgroundFields.university || company
+          : company
+      if (!companyValue.trim()) {
+        return NextResponse.json(
+          {
+            error:
+              nextType === "student"
+                ? "University is required"
+                : "Organisation is required",
+          },
+          { status: 400 }
+        )
       }
-      const organisation = await resolveOrganisationName(company)
+      const organisation = await resolveOrganisationName(companyValue)
       if (organisation.needsReview) {
         await addApprovedOrganisation(organisation.name)
       }
@@ -195,6 +238,20 @@ export async function PATCH(
         return NextResponse.json({ error: "Invalid membership type" }, { status: 400 })
       }
       application.membershipType = membershipType
+      if (membershipType === "fellowship") {
+        application.paymentAmount = 0
+        application.paymentStatus = "verified"
+        application.accountActive = true
+      }
+      if (application.memberId) {
+        application.certificateMemberId = application.memberId
+        if (application.certificateIssued) {
+          application.certificateNumber = buildCertificateNumber(
+            application.memberId,
+            application.certificateIssueDate
+          )
+        }
+      }
     }
 
     if (approvalStatus !== undefined) {
@@ -219,6 +276,39 @@ export async function PATCH(
 
     if (adminRemarks !== undefined) {
       application.adminRemarks = adminRemarks.trim() || undefined
+    }
+
+    const backgroundKeys = [
+      "university",
+      "programmeOfStudy",
+      "fieldOfStudy",
+      "academicQualifications",
+      "professionalBackground",
+      "fieldOfExpertise",
+    ]
+    const bodyHasBackgroundKeys = backgroundKeys.some((key) => key in (body as object))
+    if (bodyHasBackgroundKeys && Object.values(backgroundFields).some(Boolean)) {
+      const backgroundError = getBackgroundFieldError(
+        application.membershipType,
+        backgroundFields
+      )
+      if (backgroundError) {
+        return NextResponse.json({ error: backgroundError }, { status: 400 })
+      }
+      applyBackgroundFields(
+        application,
+        application.membershipType,
+        backgroundFields
+      )
+    }
+
+    if (application.membershipType === "student" && application.university?.trim()) {
+      const organisation = await resolveOrganisationName(application.university)
+      if (organisation.needsReview) {
+        await addApprovedOrganisation(organisation.name)
+      }
+      application.company = organisation.name
+      application.university = organisation.name
     }
 
     await application.save()

@@ -19,7 +19,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { Eye, EyeOff, UserPlus, Check, Upload, Banknote } from "lucide-react"
 import { SiteFooter, SiteHeader } from "@/components/site-chrome"
 import { toast } from "sonner"
-import { MEMBERSHIP_OPTIONS } from "@/lib/membership-config"
+import { getRegistrationMembershipOptions } from "@/lib/membership-config"
 import { BANK_PAYMENT_INFO } from "@/lib/payment-config"
 import { OrganisationField } from "@/components/organisation-field"
 import {
@@ -43,15 +43,24 @@ export default function RegisterPage() {
     occupation: "",
     company: "",
     membershipType: "",
+    university: "",
+    programmeOfStudy: "",
+    fieldOfStudy: "",
+    academicQualifications: "",
+    professionalBackground: "",
+    fieldOfExpertise: "",
     password: "",
     confirmPassword: "",
   })
   const [errors, setErrors] = React.useState<Record<string, string>>({})
   const [proofFile, setProofFile] = React.useState<File | null>(null)
+  const [studentProofFile, setStudentProofFile] = React.useState<File | null>(null)
   const [paymentRemarks, setPaymentRemarks] = React.useState("")
   const fileInputRef = React.useRef<HTMLInputElement>(null)
+  const studentProofInputRef = React.useRef<HTMLInputElement>(null)
 
-  const selectedMembership = MEMBERSHIP_OPTIONS.find(
+  const membershipOptions = getRegistrationMembershipOptions()
+  const selectedMembership = membershipOptions.find(
     (option) => option.value === formData.membershipType
   )
   const isLifetime = formData.membershipType === "lifetime"
@@ -91,7 +100,7 @@ export default function RegisterPage() {
       newErrors.occupation = "Occupation is required"
     }
     
-    if (!formData.company.trim()) {
+    if (formData.membershipType !== "student" && !formData.company.trim()) {
       newErrors.company = "Organisation is required"
     }
     
@@ -117,7 +126,29 @@ export default function RegisterPage() {
     }
 
     if (formData.membershipType && !proofFile) {
-      newErrors.proofOfPayment = "Payment receipt is required"
+      newErrors.proofOfPayment = "Proof of payment is required"
+    }
+    if (formData.membershipType === "student" && !studentProofFile) {
+      newErrors.studentProof = "Student status proof is required"
+    }
+    if (formData.membershipType === "student") {
+      if (!formData.university.trim()) newErrors.university = "University is required"
+      if (!formData.programmeOfStudy.trim()) {
+        newErrors.programmeOfStudy = "Programme of study is required"
+      }
+      if (!formData.fieldOfStudy.trim()) {
+        newErrors.fieldOfStudy = "Relevant field of study is required"
+      }
+    } else if (formData.membershipType) {
+      if (!formData.academicQualifications.trim()) {
+        newErrors.academicQualifications = "Academic qualifications are required"
+      }
+      if (!formData.professionalBackground.trim()) {
+        newErrors.professionalBackground = "Professional background is required"
+      }
+      if (!formData.fieldOfExpertise.trim()) {
+        newErrors.fieldOfExpertise = "Relevant field of expertise is required"
+      }
     }
 
     if (proofFile) {
@@ -151,9 +182,15 @@ export default function RegisterPage() {
     try {
       const payload = new FormData()
       Object.entries(formData).forEach(([key, value]) => {
-        if (key !== "confirmPassword") payload.append(key, value)
+        if (key === "confirmPassword") return
+        if (key === "company" && formData.membershipType === "student") {
+          payload.append("company", formData.university.trim())
+          return
+        }
+        payload.append(key, value)
       })
       if (proofFile) payload.append("proofOfPayment", proofFile)
+      if (studentProofFile) payload.append("studentProof", studentProofFile)
       if (paymentRemarks.trim()) payload.append("paymentRemarks", paymentRemarks.trim())
 
       const res = await fetch("/api/register", {
@@ -174,7 +211,7 @@ export default function RegisterPage() {
       }
 
       toast.success("Application submitted!", {
-        description: "Your application and payment receipt have been received.",
+        description: "Your application and proof of payment have been received.",
       })
 
       router.push(data.redirectUrl)
@@ -193,7 +230,7 @@ export default function RegisterPage() {
     "Direct messaging with other members",
   ]
 
-  const membershipTypes = MEMBERSHIP_OPTIONS.map((option) => ({
+  const membershipTypes = membershipOptions.map((option) => ({
     name: option.label.replace(" (Annual)", ""),
     fee: option.fee.toString(),
     category: option.category,
@@ -338,12 +375,14 @@ export default function RegisterPage() {
                           <p className="text-sm text-destructive">{errors.occupation}</p>
                         )}
                       </div>
-                      <OrganisationField
-                        id="company"
-                        value={formData.company}
-                        onChange={(company) => setFormData({ ...formData, company })}
-                        error={errors.company}
-                      />
+                      {formData.membershipType !== "student" && (
+                        <OrganisationField
+                          id="company"
+                          value={formData.company}
+                          onChange={(company) => setFormData({ ...formData, company })}
+                          error={errors.company}
+                        />
+                      )}
                     </div>
                   </div>
 
@@ -363,7 +402,7 @@ export default function RegisterPage() {
                           <SelectValue placeholder="Select membership type" />
                         </SelectTrigger>
                         <SelectContent>
-                          {MEMBERSHIP_OPTIONS.map((option) => (
+                          {membershipOptions.map((option) => (
                             <SelectItem key={option.value} value={option.value}>
                               {option.label} (RM{option.fee})
                             </SelectItem>
@@ -372,6 +411,165 @@ export default function RegisterPage() {
                       </Select>
                       {errors.membershipType && (
                         <p className="text-sm text-destructive">{errors.membershipType}</p>
+                      )}
+                      {formData.membershipType === "student" && (
+                        <div className="grid gap-4 sm:grid-cols-2">
+                          <div className="space-y-2 sm:col-span-2">
+                            <Label htmlFor="university">University *</Label>
+                            <Input
+                              id="university"
+                              value={formData.university}
+                              onChange={(e) =>
+                                setFormData({ ...formData, university: e.target.value })
+                              }
+                              className={errors.university ? "border-destructive" : ""}
+                            />
+                            {errors.university && (
+                              <p className="text-sm text-destructive">{errors.university}</p>
+                            )}
+                          </div>
+                          <div className="space-y-2">
+                            <Label htmlFor="programmeOfStudy">Programme of Study *</Label>
+                            <Input
+                              id="programmeOfStudy"
+                              value={formData.programmeOfStudy}
+                              onChange={(e) =>
+                                setFormData({
+                                  ...formData,
+                                  programmeOfStudy: e.target.value,
+                                })
+                              }
+                              className={errors.programmeOfStudy ? "border-destructive" : ""}
+                            />
+                            {errors.programmeOfStudy && (
+                              <p className="text-sm text-destructive">
+                                {errors.programmeOfStudy}
+                              </p>
+                            )}
+                          </div>
+                          <div className="space-y-2">
+                            <Label htmlFor="fieldOfStudy">Relevant Field of Study *</Label>
+                            <Input
+                              id="fieldOfStudy"
+                              value={formData.fieldOfStudy}
+                              onChange={(e) =>
+                                setFormData({ ...formData, fieldOfStudy: e.target.value })
+                              }
+                              className={errors.fieldOfStudy ? "border-destructive" : ""}
+                            />
+                            {errors.fieldOfStudy && (
+                              <p className="text-sm text-destructive">{errors.fieldOfStudy}</p>
+                            )}
+                          </div>
+                          <div className="space-y-2 sm:col-span-2">
+                            <Label htmlFor="studentProof">Student Status Proof *</Label>
+                            <p className="text-xs text-muted-foreground">
+                              Upload a student card or enrolment letter (PDF, JPG, or PNG). You can update this later from your profile.
+                            </p>
+                            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                              <input
+                                ref={studentProofInputRef}
+                                id="studentProof"
+                                type="file"
+                                accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
+                                className="hidden"
+                                onChange={(e) => {
+                                  setStudentProofFile(e.target.files?.[0] ?? null)
+                                  if (errors.studentProof) {
+                                    setErrors((prev) => ({ ...prev, studentProof: "" }))
+                                  }
+                                }}
+                              />
+                              <Button
+                                type="button"
+                                variant="outline"
+                                onClick={() => studentProofInputRef.current?.click()}
+                              >
+                                <Upload className="mr-2 h-4 w-4" />
+                                Choose File
+                              </Button>
+                              <span className="text-sm text-muted-foreground">
+                                {studentProofFile ? studentProofFile.name : "No file selected"}
+                              </span>
+                            </div>
+                            {errors.studentProof && (
+                              <p className="text-sm text-destructive">{errors.studentProof}</p>
+                            )}
+                          </div>
+                        </div>
+                      )}
+                      {formData.membershipType && formData.membershipType !== "student" && (
+                        <div className="space-y-4">
+                          <div className="space-y-2">
+                            <Label htmlFor="academicQualifications">
+                              Academic Qualifications *
+                            </Label>
+                            <Textarea
+                              id="academicQualifications"
+                              rows={3}
+                              value={formData.academicQualifications}
+                              onChange={(e) =>
+                                setFormData({
+                                  ...formData,
+                                  academicQualifications: e.target.value,
+                                })
+                              }
+                              className={
+                                errors.academicQualifications ? "border-destructive" : ""
+                              }
+                            />
+                            {errors.academicQualifications && (
+                              <p className="text-sm text-destructive">
+                                {errors.academicQualifications}
+                              </p>
+                            )}
+                          </div>
+                          <div className="space-y-2">
+                            <Label htmlFor="professionalBackground">
+                              Professional Background *
+                            </Label>
+                            <Textarea
+                              id="professionalBackground"
+                              rows={3}
+                              value={formData.professionalBackground}
+                              onChange={(e) =>
+                                setFormData({
+                                  ...formData,
+                                  professionalBackground: e.target.value,
+                                })
+                              }
+                              className={
+                                errors.professionalBackground ? "border-destructive" : ""
+                              }
+                            />
+                            {errors.professionalBackground && (
+                              <p className="text-sm text-destructive">
+                                {errors.professionalBackground}
+                              </p>
+                            )}
+                          </div>
+                          <div className="space-y-2">
+                            <Label htmlFor="fieldOfExpertise">
+                              Relevant Field of Expertise *
+                            </Label>
+                            <Input
+                              id="fieldOfExpertise"
+                              value={formData.fieldOfExpertise}
+                              onChange={(e) =>
+                                setFormData({
+                                  ...formData,
+                                  fieldOfExpertise: e.target.value,
+                                })
+                              }
+                              className={errors.fieldOfExpertise ? "border-destructive" : ""}
+                            />
+                            {errors.fieldOfExpertise && (
+                              <p className="text-sm text-destructive">
+                                {errors.fieldOfExpertise}
+                              </p>
+                            )}
+                          </div>
+                        </div>
                       )}
                       {selectedMembership && (
                         <div className="rounded-lg border border-primary/20 bg-primary/5 p-4 text-sm">
@@ -416,9 +614,9 @@ export default function RegisterPage() {
                       </div>
 
                       <div className="space-y-2">
-                        <Label htmlFor="proofOfPayment">Upload Payment Receipt (Required) *</Label>
+                        <Label htmlFor="proofOfPayment">Upload Proof of Payment (Required) *</Label>
                         <p className="text-xs text-muted-foreground">
-                          Upload your payment receipt after making payment (accepted formats: PDF, JPG, PNG)
+                          Upload your proof of payment after making payment (accepted formats: PDF, JPG, PNG)
                         </p>
                         <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
                           <input
@@ -451,7 +649,6 @@ export default function RegisterPage() {
                           <p className="text-sm text-destructive">{errors.proofOfPayment}</p>
                         )}
                       </div>
-
                       <div className="space-y-2">
                         <Label htmlFor="paymentRemarks">Payment Remarks</Label>
                         <Textarea

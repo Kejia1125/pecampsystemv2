@@ -15,6 +15,16 @@ import {
   deriveMemberStatus,
 } from "@/lib/member-profile"
 import { getMemberAccessState } from "@/lib/member-access"
+import {
+  getMembershipTenure,
+  getOrdinaryLifetimeEligibility,
+} from "@/lib/membership-eligibility"
+import {
+  applyBackgroundFields,
+  getBackgroundFieldError,
+  readBackgroundFields,
+  serializeBackgroundFields,
+} from "@/lib/membership-background"
 import { sendPasswordChangedEmail, trySendEmail } from "@/lib/email"
 import { getPasswordPolicyError } from "@/lib/password-policy"
 import {
@@ -54,6 +64,8 @@ export async function GET() {
       icPassport: member.icPassport,
       paymentStatus: { $in: ["pending", "pending_verification"] },
     }).sort({ submittedDate: -1 })
+    const lifetimeEligibility = await getOrdinaryLifetimeEligibility(member)
+    const studentProofFilename = member.studentProofPath?.split("/").pop()
 
     return NextResponse.json({
       id: member._id.toString(),
@@ -67,6 +79,7 @@ export async function GET() {
       gender: member.gender,
       occupation: member.occupation,
       company: member.company,
+      ...serializeBackgroundFields(member),
       membershipType: member.membershipType,
       membershipLabel: getMembershipLabel(member.membershipType),
       approvalStatus: member.approvalStatus,
@@ -88,6 +101,18 @@ export async function GET() {
       joinDate: member.approvalDate ?? member.applicationDate,
       expiryDate: expiryDate?.toISOString() ?? null,
       isLifetime: isNonExpiringMembership(member.membershipType),
+      lifetimeEligible: lifetimeEligibility.eligible,
+      consecutiveAnnualYears: lifetimeEligibility.consecutiveYears,
+      memberSince: getMembershipTenure(member.applicationDate).memberSince,
+      memberSinceYear: getMembershipTenure(member.applicationDate).memberSinceYear,
+      consecutiveMembershipYears: getMembershipTenure(member.applicationDate)
+        .consecutiveYears,
+      studentProof: studentProofFilename
+        ? {
+            originalName: member.studentProofOriginalName ?? studentProofFilename,
+            viewUrl: `/api/uploads/proofs/${studentProofFilename}`,
+          }
+        : null,
       paymentAmount: member.paymentAmount,
       hasPendingRenewal: Boolean(pendingRenewal),
       pendingRenewalId: pendingRenewal?.renewalId ?? null,
@@ -148,6 +173,7 @@ export async function PATCH(request: Request) {
       currentPassword?: string
       newPassword?: string
     }
+    const backgroundFields = readBackgroundFields(body as Record<string, unknown>)
 
     await connectDB()
 
@@ -185,12 +211,36 @@ export async function PATCH(request: Request) {
         !dateOfBirth?.trim() ||
         !gender?.trim() ||
         !occupation?.trim() ||
-        !company?.trim()
+        (member.membershipType !== "student" && !company?.trim())
       ) {
         return NextResponse.json(
           { error: "All profile fields are required" },
           { status: 400 }
         )
+      }
+
+      const existingBackground = serializeBackgroundFields(member)
+      const hasExistingBackground =
+        member.membershipType === "student"
+          ? Boolean(
+              existingBackground.university ||
+                existingBackground.programmeOfStudy ||
+                existingBackground.fieldOfStudy
+            )
+          : Boolean(
+              existingBackground.academicQualifications ||
+                existingBackground.professionalBackground ||
+                existingBackground.fieldOfExpertise
+            )
+      const submittedBackground = Object.values(backgroundFields).some(Boolean)
+      if (hasExistingBackground || submittedBackground) {
+        const backgroundError = getBackgroundFieldError(
+          member.membershipType,
+          backgroundFields
+        )
+        if (backgroundError) {
+          return NextResponse.json({ error: backgroundError }, { status: 400 })
+        }
       }
 
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
@@ -224,10 +274,31 @@ export async function PATCH(request: Request) {
       member.dateOfBirth = dateOfBirth.trim()
       member.gender = gender.trim()
       member.occupation = occupation.trim()
+      if (hasExistingBackground || submittedBackground) {
+        applyBackgroundFields(member, member.membershipType, backgroundFields)
+      }
 
       const previousCompany = member.company
-      const organisation = await resolveOrganisationName(company)
+      const organisationName =
+        member.membershipType === "student"
+          ? member.university?.trim() || company?.trim() || ""
+          : company?.trim() || ""
+      if (!organisationName) {
+        return NextResponse.json(
+          {
+            error:
+              member.membershipType === "student"
+                ? "University is required"
+                : "Organisation is required",
+          },
+          { status: 400 }
+        )
+      }
+      const organisation = await resolveOrganisationName(organisationName)
       member.company = organisation.name
+      if (member.membershipType === "student") {
+        member.university = organisation.name
+      }
       if (
         organisation.needsReview &&
         organisationKey(organisation.name) !== organisationKey(previousCompany)
@@ -261,6 +332,8 @@ export async function PATCH(request: Request) {
       icPassport: member.icPassport,
       paymentStatus: { $in: ["pending", "pending_verification"] },
     }).sort({ submittedDate: -1 })
+    const lifetimeEligibility = await getOrdinaryLifetimeEligibility(member)
+    const studentProofFilename = member.studentProofPath?.split("/").pop()
 
     return NextResponse.json({
       id: member._id.toString(),
@@ -274,6 +347,7 @@ export async function PATCH(request: Request) {
       gender: member.gender,
       occupation: member.occupation,
       company: member.company,
+      ...serializeBackgroundFields(member),
       membershipType: member.membershipType,
       membershipLabel: getMembershipLabel(member.membershipType),
       approvalStatus: member.approvalStatus,
@@ -295,6 +369,18 @@ export async function PATCH(request: Request) {
       joinDate: member.approvalDate ?? member.applicationDate,
       expiryDate: expiryDate?.toISOString() ?? null,
       isLifetime: isNonExpiringMembership(member.membershipType),
+      lifetimeEligible: lifetimeEligibility.eligible,
+      consecutiveAnnualYears: lifetimeEligibility.consecutiveYears,
+      memberSince: getMembershipTenure(member.applicationDate).memberSince,
+      memberSinceYear: getMembershipTenure(member.applicationDate).memberSinceYear,
+      consecutiveMembershipYears: getMembershipTenure(member.applicationDate)
+        .consecutiveYears,
+      studentProof: studentProofFilename
+        ? {
+            originalName: member.studentProofOriginalName ?? studentProofFilename,
+            viewUrl: `/api/uploads/proofs/${studentProofFilename}`,
+          }
+        : null,
       paymentAmount: member.paymentAmount,
       hasPendingRenewal: Boolean(pendingRenewal),
       pendingRenewalId: pendingRenewal?.renewalId ?? null,

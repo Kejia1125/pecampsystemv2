@@ -3,6 +3,7 @@ import {
   isNonExpiringMembership,
   type RegistrationMembershipType,
 } from "@/lib/membership-config"
+import { formatIsoDate } from "@/lib/date-format"
 
 export type MemberProfile = {
   id: string
@@ -16,6 +17,12 @@ export type MemberProfile = {
   gender: string
   occupation: string
   company: string
+  university?: string
+  programmeOfStudy?: string
+  fieldOfStudy?: string
+  academicQualifications?: string
+  professionalBackground?: string
+  fieldOfExpertise?: string
   membershipType: RegistrationMembershipType
   membershipLabel: string
   approvalStatus: "pending" | "approved" | "rejected"
@@ -32,6 +39,12 @@ export type MemberProfile = {
   joinDate: string
   expiryDate: string | null
   isLifetime: boolean
+  lifetimeEligible?: boolean
+  consecutiveAnnualYears?: number
+  memberSince?: string | null
+  memberSinceYear?: number | null
+  consecutiveMembershipYears?: number
+  studentProof?: { originalName: string; viewUrl: string } | null
   paymentAmount: number
   hasPendingRenewal: boolean
   pendingRenewalId: string | null
@@ -110,21 +123,16 @@ export function deriveMemberStatus(
   return "pending"
 }
 
+export function formatDisplayDate(dateString: string | null | undefined) {
+  return formatIsoDate(dateString)
+}
+
 export function formatMemberDate(dateString: string | null | undefined) {
-  if (!dateString) return "—"
-  const d = new Date(dateString)
-  const months = [
-    "January", "February", "March", "April", "May", "June",
-    "July", "August", "September", "October", "November", "December",
-  ]
-  return `${months[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}`
+  return formatIsoDate(dateString)
 }
 
 export function formatMemberDateShort(dateString: string | null | undefined) {
-  if (!dateString) return "—"
-  const d = new Date(dateString)
-  const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
-  return `${months[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}`
+  return formatIsoDate(dateString)
 }
 
 export function getDaysUntilExpiry(expiryDate: string | null) {

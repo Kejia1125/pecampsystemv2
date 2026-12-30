@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { Textarea } from "@/components/ui/textarea"
 import { Switch } from "@/components/ui/switch"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
@@ -108,6 +109,12 @@ export default function MemberProfilePage() {
     gender: "",
     occupation: "",
     company: "",
+    university: "",
+    programmeOfStudy: "",
+    fieldOfStudy: "",
+    academicQualifications: "",
+    professionalBackground: "",
+    fieldOfExpertise: "",
   })
   const [passwordForm, setPasswordForm] = useState({
     currentPassword: "",
@@ -154,12 +161,24 @@ export default function MemberProfilePage() {
         gender: profile.gender,
         occupation: profile.occupation,
         company: profile.company,
+        university: profile.university ?? "",
+        programmeOfStudy: profile.programmeOfStudy ?? "",
+        fieldOfStudy: profile.fieldOfStudy ?? "",
+        academicQualifications: profile.academicQualifications ?? "",
+        professionalBackground: profile.professionalBackground ?? "",
+        fieldOfExpertise: profile.fieldOfExpertise ?? "",
       })
     }
   }, [profile])
 
   const handleSaveProfile = async () => {
-    const payload = editForm
+    const payload = {
+      ...editForm,
+      company:
+        profile?.membershipType === "student"
+          ? editForm.university.trim()
+          : editForm.company,
+    }
     setEditOpen(false)
     setIsSaving(true)
     try {
@@ -357,11 +376,48 @@ export default function MemberProfilePage() {
                       label="Occupation"
                       value={profile.occupation}
                     />
-                    <DetailRow
-                      icon={Building2}
-                      label="Organisation"
-                      value={profile.company}
-                    />
+                    {profile.membershipType === "student" ? (
+                      <>
+                        <DetailRow
+                          icon={Building2}
+                          label="University"
+                          value={profile.university || profile.company || "—"}
+                        />
+                        <DetailRow
+                          icon={Briefcase}
+                          label="Programme of Study"
+                          value={profile.programmeOfStudy || "—"}
+                        />
+                        <DetailRow
+                          icon={Briefcase}
+                          label="Relevant Field of Study"
+                          value={profile.fieldOfStudy || "—"}
+                        />
+                      </>
+                    ) : (
+                      <>
+                        <DetailRow
+                          icon={Building2}
+                          label="Organisation"
+                          value={profile.company}
+                        />
+                        <DetailRow
+                          icon={Briefcase}
+                          label="Academic Qualifications"
+                          value={profile.academicQualifications || "—"}
+                        />
+                        <DetailRow
+                          icon={Briefcase}
+                          label="Professional Background"
+                          value={profile.professionalBackground || "—"}
+                        />
+                        <DetailRow
+                          icon={Briefcase}
+                          label="Relevant Field of Expertise"
+                          value={profile.fieldOfExpertise || "—"}
+                        />
+                      </>
+                    )}
                   </div>
                 </div>
               </TabsContent>
@@ -392,11 +448,27 @@ export default function MemberProfilePage() {
                     </p>
                   </div>
                   <div className="rounded-lg border bg-muted/30 p-4">
-                    <p className="text-sm text-muted-foreground">Member Since</p>
+                    <p className="text-sm text-muted-foreground">
+                      {profile.membershipType === "lifetime"
+                        ? "Active Member Since"
+                        : "Member Since"}
+                    </p>
                     <p className="mt-1 font-semibold">
-                      {formatMemberDate(profile.joinDate)}
+                      {profile.membershipType === "lifetime" && profile.memberSince
+                        ? `${formatMemberDate(profile.memberSince)} (${profile.memberSinceYear})`
+                        : formatMemberDate(profile.joinDate)}
                     </p>
                   </div>
+                  {profile.membershipType === "lifetime" && (
+                    <div className="rounded-lg border bg-muted/30 p-4">
+                      <p className="text-sm text-muted-foreground">
+                        Consecutive Years of Membership
+                      </p>
+                      <p className="mt-1 font-semibold">
+                        {profile.consecutiveMembershipYears ?? "—"}
+                      </p>
+                    </div>
+                  )}
                   <div className="rounded-lg border bg-muted/30 p-4">
                     <p className="text-sm text-muted-foreground">Expires On</p>
                     <p className="mt-1 font-semibold">
@@ -423,6 +495,45 @@ export default function MemberProfilePage() {
                     ))}
                   </ul>
                 </div>
+
+                {profile.membershipType === "student" && (
+                  <div className="space-y-3 rounded-lg border p-4">
+                    <p className="font-semibold">Student Status Proof</p>
+                    {profile.studentProof ? (
+                      <a
+                        href={profile.studentProof.viewUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-sm text-primary underline"
+                      >
+                        {profile.studentProof.originalName}
+                      </a>
+                    ) : (
+                      <p className="text-sm text-muted-foreground">No student proof uploaded yet.</p>
+                    )}
+                    <Input
+                      type="file"
+                      accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
+                      onChange={async (event) => {
+                        const file = event.target.files?.[0]
+                        if (!file) return
+                        const formData = new FormData()
+                        formData.append("studentProof", file)
+                        const res = await fetch("/api/member/student-proof", {
+                          method: "POST",
+                          body: formData,
+                        })
+                        const data = await res.json()
+                        if (!res.ok) {
+                          toast.error(data.error ?? "Failed to update student proof")
+                          return
+                        }
+                        toast.success("Student status proof updated")
+                        await refresh()
+                      }}
+                    />
+                  </div>
+                )}
 
                 {!profile.isLifetime && (
                   <Button className="w-full" asChild>
@@ -635,6 +746,7 @@ export default function MemberProfilePage() {
                     }
                   />
                 </div>
+                {profile?.membershipType !== "student" && (
                 <OrganisationField
                   id="edit-company"
                   value={editForm.company}
@@ -642,6 +754,102 @@ export default function MemberProfilePage() {
                     setEditForm((prev) => ({ ...prev, company }))
                   }
                 />
+                )}
+                {profile?.membershipType === "student" ? (
+                  <>
+                    <div className="space-y-2">
+                      <Label htmlFor="edit-university">University</Label>
+                      <Input
+                        id="edit-university"
+                        value={editForm.university}
+                        onChange={(e) =>
+                          setEditForm((prev) => ({
+                            ...prev,
+                            university: e.target.value,
+                          }))
+                        }
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="edit-programme">Programme of Study</Label>
+                      <Input
+                        id="edit-programme"
+                        value={editForm.programmeOfStudy}
+                        onChange={(e) =>
+                          setEditForm((prev) => ({
+                            ...prev,
+                            programmeOfStudy: e.target.value,
+                          }))
+                        }
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="edit-field-of-study">
+                        Relevant Field of Study
+                      </Label>
+                      <Input
+                        id="edit-field-of-study"
+                        value={editForm.fieldOfStudy}
+                        onChange={(e) =>
+                          setEditForm((prev) => ({
+                            ...prev,
+                            fieldOfStudy: e.target.value,
+                          }))
+                        }
+                      />
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <div className="space-y-2">
+                      <Label htmlFor="edit-academic">
+                        Academic Qualifications
+                      </Label>
+                      <Textarea
+                        id="edit-academic"
+                        rows={3}
+                        value={editForm.academicQualifications}
+                        onChange={(e) =>
+                          setEditForm((prev) => ({
+                            ...prev,
+                            academicQualifications: e.target.value,
+                          }))
+                        }
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="edit-professional">
+                        Professional Background
+                      </Label>
+                      <Textarea
+                        id="edit-professional"
+                        rows={3}
+                        value={editForm.professionalBackground}
+                        onChange={(e) =>
+                          setEditForm((prev) => ({
+                            ...prev,
+                            professionalBackground: e.target.value,
+                          }))
+                        }
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="edit-expertise">
+                        Relevant Field of Expertise
+                      </Label>
+                      <Input
+                        id="edit-expertise"
+                        value={editForm.fieldOfExpertise}
+                        onChange={(e) =>
+                          setEditForm((prev) => ({
+                            ...prev,
+                            fieldOfExpertise: e.target.value,
+                          }))
+                        }
+                      />
+                    </div>
+                  </>
+                )}
               </div>
             </div>
           </div>

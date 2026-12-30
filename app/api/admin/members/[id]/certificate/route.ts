@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server"
 import { connectDB } from "@/lib/mongodb"
 import { MembershipApplicationModel } from "@/lib/models/membership-application"
-import { formatCertificateNumber } from "@/lib/certificate-utils"
 import { hasFullMemberAccess } from "@/lib/member-access"
 import { createMemberNotification } from "@/lib/notification-utils"
 import { denyUnlessAdmin } from "@/lib/admin-auth"
@@ -10,6 +9,7 @@ import {
   getCertificateTemplate,
 } from "@/lib/certificate-template"
 import type { RegistrationMembershipType } from "@/lib/membership-config"
+import { buildCertificateNumber } from "@/lib/certificate-utils"
 
 function readText(value: unknown) {
   return typeof value === "string" ? value.trim() : ""
@@ -82,10 +82,7 @@ export async function POST(
     const template = await getCertificateTemplate()
     const certificate = applyCertificateTemplate(template, {
       memberName: readText(body.memberName) || application.fullName,
-      memberId:
-        readText(body.memberId) ||
-        application.memberId ||
-        application.icPassport,
+      memberId: application.memberId || application.icPassport,
       membershipType: application.membershipType as RegistrationMembershipType,
     })
 
@@ -97,23 +94,15 @@ export async function POST(
     }
 
     const now = new Date()
-    const year = now.getFullYear()
-    const issuedThisYear = await MembershipApplicationModel.countDocuments({
-      certificateIssued: true,
-      certificateIssueDate: {
-        $gte: new Date(year, 0, 1),
-        $lt: new Date(year + 1, 0, 1),
-      },
-    })
 
     application.certificateIssued = true
-    application.certificateNumber = formatCertificateNumber(
-      year,
-      issuedThisYear + 1
+    application.certificateNumber = buildCertificateNumber(
+      application.memberId || certificate.memberId,
+      now
     )
     application.certificateIssueDate = now
     application.certificateRecipientName = certificate.memberName
-    application.certificateMemberId = certificate.memberId
+    application.certificateMemberId = application.memberId || certificate.memberId
     await application.save()
 
     await createMemberNotification({
@@ -161,8 +150,7 @@ export async function PATCH(
 
     const body = await request.json().catch(() => ({}))
     const memberName = readText(body.memberName)
-    const memberId = readText(body.memberId)
-    if (!memberName || !memberId) {
+    if (!memberName || !application.memberId) {
       return NextResponse.json(
         { error: "Recipient name and member ID are required" },
         { status: 400 }
@@ -170,7 +158,11 @@ export async function PATCH(
     }
 
     application.certificateRecipientName = memberName
-    application.certificateMemberId = memberId
+    application.certificateMemberId = application.memberId
+    application.certificateNumber = buildCertificateNumber(
+      application.memberId,
+      application.certificateIssueDate
+    )
     await application.save()
 
     await createMemberNotification({

@@ -14,6 +14,7 @@ import {
   formatMemberDate,
   getDaysUntilExpiry,
 } from "@/lib/member-profile"
+import { formatIsoDate } from "@/lib/date-format"
 import {
   Calendar,
   CalendarCheck,
@@ -260,7 +261,7 @@ export default function MemberDashboard() {
     if (diffHours < 24) return `${diffHours}h ago`
     const diffDays = Math.floor(diffHours / 24)
     if (diffDays < 7) return `${diffDays}d ago`
-    return date.toLocaleDateString("en-MY", { day: "numeric", month: "short" })
+    return formatIsoDate(date)
   }
 
   const membershipDaysLeft = profile?.expiryDate
@@ -539,13 +540,7 @@ export default function MemberDashboard() {
                         <p className="truncate font-medium">{activity.title}</p>
                         <p className="text-xs text-muted-foreground">
                           {getMemberActivityTypeLabel(activity.type)}
-                          {activity.date
-                            ? ` · ${new Date(activity.date).toLocaleDateString("en-MY", {
-                                day: "numeric",
-                                month: "short",
-                                year: "numeric",
-                              })}`
-                            : ""}
+                          {activity.date ? ` · ${formatIsoDate(activity.date)}` : ""}
                         </p>
                       </div>
                       <Badge

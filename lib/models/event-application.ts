@@ -16,6 +16,7 @@ export interface EventApplicationDocument {
   applicantIcPassport: string
   applicantName: string
   applicantEmail: string
+  applicantPhone?: string
   type: EventApplicationType
   status: EventApplicationStatus
   details?: string
@@ -58,6 +59,8 @@ const eventApplicationSchema = new Schema<EventApplicationDocument>(
       default: "pending",
     },
     details: String,
+    rejectionReason: String,
+    applicantPhone: String,
     submittedAt: { type: Date, default: Date.now },
     speakerTopic: String,
     speakerBio: String,

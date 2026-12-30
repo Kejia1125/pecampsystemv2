@@ -101,12 +101,13 @@ export async function POST(request: Request) {
         !date ||
         !time?.trim() ||
         !endTime?.trim() ||
-        !location?.trim()
+        !location?.trim() ||
+        !capacity
       ) {
         return NextResponse.json(
           {
             error:
-              "Title, description, type, date, start time, end time, and location are required for new event proposals",
+              "Title, description, type, date, start time, end time, location, and capacity are required for new event proposals",
           },
           { status: 400 }
         )
@@ -128,7 +129,7 @@ export async function POST(request: Request) {
         proposedTime: time.trim(),
         proposedEndTime: endTime.trim(),
         proposedLocation: location.trim(),
-        proposedCapacity: capacity ? Number(capacity) : undefined,
+        proposedCapacity: Number(capacity),
         proposedRecruitSpeakers: Boolean(recruitSpeakers),
         proposedRecruitVolunteers: Boolean(recruitVolunteers),
       })
@@ -175,9 +176,13 @@ export async function POST(request: Request) {
         )
       }
 
-      const { topic, bio, experience } = body
+      const { topic, bio, experience, phone } = body
       if (!topic) {
         return NextResponse.json({ error: "Speaker topic is required" }, { status: 400 })
+      }
+      const contactPhone = String(phone ?? member.phone ?? "").trim()
+      if (!contactPhone) {
+        return NextResponse.json({ error: "Contact number is required" }, { status: 400 })
       }
 
       const application = await EventApplicationModel.create({
@@ -187,6 +192,7 @@ export async function POST(request: Request) {
         applicantIcPassport: member.icPassport,
         applicantName: member.fullName,
         applicantEmail: member.email,
+        applicantPhone: contactPhone,
         type: "speaker",
         status: "pending",
         details: `Topic: ${topic}`,
@@ -227,9 +233,13 @@ export async function POST(request: Request) {
         )
       }
 
-      const { role, availability, skills } = body
+      const { role, availability, skills, phone } = body
       if (!role) {
         return NextResponse.json({ error: "Volunteer role is required" }, { status: 400 })
+      }
+      const contactPhone = String(phone ?? member.phone ?? "").trim()
+      if (!contactPhone) {
+        return NextResponse.json({ error: "Contact number is required" }, { status: 400 })
       }
 
       const application = await EventApplicationModel.create({
@@ -239,6 +249,7 @@ export async function POST(request: Request) {
         applicantIcPassport: member.icPassport,
         applicantName: member.fullName,
         applicantEmail: member.email,
+        applicantPhone: contactPhone,
         type: "volunteer",
         status: "pending",
         details: `Role: ${role}`,

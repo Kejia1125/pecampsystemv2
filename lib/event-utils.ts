@@ -1,6 +1,7 @@
 import type { Event, EventStatus, EventType } from "@/lib/types"
 import type { EventDocument } from "@/lib/models/event"
 import type { EventApplicationDocument } from "@/lib/models/event-application"
+import { formatIsoDate } from "@/lib/date-format"
 
 export function generateEventId() {
   const date = new Date().toISOString().slice(0, 10).replace(/-/g, "")
@@ -143,24 +144,10 @@ export function formatEventClock(value?: string) {
 
 export function formatEventDate(
   value?: string,
-  options?: Intl.DateTimeFormatOptions
+  _options?: Intl.DateTimeFormatOptions
 ) {
   if (!value?.trim()) return "—"
-  const date = new Date(`${value}T00:00:00`)
-  if (Number.isNaN(date.getTime())) {
-    const fallback = new Date(value)
-    if (Number.isNaN(fallback.getTime())) return value
-    return fallback.toLocaleDateString("en-US", options)
-  }
-  return date.toLocaleDateString(
-    "en-US",
-    options ?? {
-      weekday: "long",
-      year: "numeric",
-      month: "long",
-      day: "numeric",
-    }
-  )
+  return formatIsoDate(value.includes("T") ? value : `${value}T00:00:00`)
 }
 
 export function formatEventTimeRange(start?: string, end?: string) {
@@ -255,6 +242,7 @@ export function serializeEventApplication(
     eventTitle: doc.eventTitle,
     applicantName: doc.applicantName,
     applicantEmail: doc.applicantEmail,
+    applicantPhone: doc.applicantPhone,
     type: doc.type,
     status: doc.status,
     submittedAt,
@@ -281,6 +269,17 @@ export function serializeEventApplication(
   }
 }
 
+export function withApplicantContact<T extends { applicantEmail?: string; applicantPhone?: string }>(
+  application: T,
+  profile?: { email?: string; phone?: string } | null
+) {
+  return {
+    ...application,
+    applicantEmail: application.applicantEmail || profile?.email || "",
+    applicantPhone: application.applicantPhone || profile?.phone || "",
+  }
+}
+
 export function serializeMemberEventApplication(
   doc: EventApplicationDocument,
   event?: EventScheduleSource | null
@@ -294,6 +293,7 @@ export function serializeMemberEventApplication(
     id: doc.applicationId,
     eventId: doc.eventId || event?.eventId,
     eventTitle: doc.eventTitle,
+    applicantPhone: doc.applicantPhone,
     type: doc.type,
     status: doc.status,
     submittedAt,

@@ -83,6 +83,19 @@ export default function AdminEventDetailsPage() {
   const eventId = params.eventId
   const [event, setEvent] = React.useState<Event | null>(null)
   const [participation, setParticipation] = React.useState<EventParticipationRecord[]>([])
+  const [applications, setApplications] = React.useState<
+    {
+      id: string
+      eventId?: string
+      type: string
+      status: string
+      applicantName: string
+      applicantEmail: string
+      applicantPhone?: string
+      rejectionReason?: string
+      details?: string
+    }[]
+  >([])
   const [searchQuery, setSearchQuery] = React.useState("")
   const [roleFilter, setRoleFilter] = React.useState<"all" | EventParticipationRecord["role"]>("all")
   const [isLoading, setIsLoading] = React.useState(true)
@@ -95,19 +108,28 @@ export default function AdminEventDetailsPage() {
 
   const loadEvent = React.useCallback(async () => {
     try {
-      const [eventRes, participationRes] = await Promise.all([
+      const [eventRes, participationRes, applicationsRes] = await Promise.all([
         fetch(`/api/admin/events/${eventId}`, { credentials: "include" }),
         fetch(`/api/admin/events/participation?eventId=${encodeURIComponent(eventId)}`, {
           credentials: "include",
         }),
+        fetch("/api/admin/events/applications", { credentials: "include" }),
       ])
       const eventData = await eventRes.json()
       const participationData = await participationRes.json()
+      const applicationsData = await applicationsRes.json()
       if (!eventRes.ok) throw new Error(eventData.error ?? "Failed to load event")
       setEvent(eventData)
       setParticipation(
         participationRes.ok && Array.isArray(participationData.records)
           ? participationData.records
+          : []
+      )
+      setApplications(
+        applicationsRes.ok && Array.isArray(applicationsData)
+          ? applicationsData.filter(
+              (application: { eventId?: string }) => application.eventId === eventId
+            )
           : []
       )
       setError(null)
@@ -321,6 +343,33 @@ export default function AdminEventDetailsPage() {
           )}
         </div>
       </EventDetailsView>
+
+      {applications.length > 0 ? (
+        <EventDetailsSection title="Applications">
+          <div className="space-y-3">
+            {applications.map((application) => (
+              <div key={application.id} className="rounded-xl border p-4">
+                <p className="font-medium capitalize">
+                  {application.applicantName} · {application.type.replaceAll("_", " ")}
+                </p>
+                <p className="text-sm text-muted-foreground">
+                  {application.applicantEmail}
+                  {application.applicantPhone ? ` · ${application.applicantPhone}` : ""}
+                </p>
+                {application.details ? (
+                  <p className="mt-1 text-sm text-muted-foreground">{application.details}</p>
+                ) : null}
+                <p className="mt-1 text-sm capitalize">{application.status}</p>
+                {application.status === "rejected" && application.rejectionReason ? (
+                  <p className="mt-2 text-sm text-red-600">
+                    Remarks: {application.rejectionReason}
+                  </p>
+                ) : null}
+              </div>
+            ))}
+          </div>
+        </EventDetailsSection>
+      ) : null}
 
       <EventDetailsSection title="Participation records">
         <EventParticipationTable

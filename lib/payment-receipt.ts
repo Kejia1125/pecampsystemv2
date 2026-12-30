@@ -1,14 +1,11 @@
 import type { MemberPaymentRecord, MemberProfile } from "@/lib/member-profile"
-
-const LETTERHEAD = {
-  englishName: "Society of Information Retrieval and Knowledge Management Malaysia",
-  malayName:
-    "Persatuan Capaian Maklumat dan Pengurusan Pengetahuan Malaysia (PECAMP)",
-  ros: "PPM-004-10-04092007",
-  website: "www.pecamp.org",
-  email: "info@pecamp.org",
-  logoPath: "/pecamp-logo.png",
-}
+import {
+  buildOfficialReceiptNumber,
+  getDefaultReceiptTemplate,
+  type ReceiptTemplateData,
+} from "@/lib/receipt-template-shared"
+import { getMembershipShortLabel } from "@/lib/membership-config"
+import { formatIsoDate } from "@/lib/date-format"
 
 export type PaymentReceiptData = {
   receiptNumber: string
@@ -20,75 +17,82 @@ export type PaymentReceiptData = {
   organisation: string
   description: string
   membershipLabel: string
+  membershipType?: string
   amount: number
   paymentDate: string
+  paymentDateIso?: string
   paymentMethod: string
   status: string
 }
 
-function formatReceiptDate(dateString?: string | null) {
-  if (!dateString) return "—"
-  const date = new Date(dateString)
-  if (Number.isNaN(date.getTime())) return "—"
-  return date.toLocaleDateString("en-MY", {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  })
+function formatInvoiceDate(dateString?: string | null) {
+  return formatIsoDate(dateString)
 }
 
-function formatMoney(amount: number) {
-  return `RM ${amount.toFixed(2)}`
+function formatAmount(amount: number) {
+  return amount.toFixed(2)
+}
+
+function membershipLine(data: PaymentReceiptData) {
+  const short = data.membershipType
+    ? getMembershipShortLabel(data.membershipType)
+    : data.membershipLabel.replace(/ Membership.*$/i, "").replace(/ \(Annual\)/i, "")
+  return `PECAMP Membership (${short.toUpperCase()})`
 }
 
 export function buildPaymentReceipt(
   profile: MemberProfile,
   payment: MemberPaymentRecord
 ): PaymentReceiptData {
-  const purchase =
-    payment.paymentType === "renewal"
-      ? "Membership renewal"
-      : "New membership application"
-
+  const paymentDateIso = String(
+    payment.paymentVerifiedDate ?? payment.paymentDate ?? ""
+  )
   return {
-    receiptNumber: payment.receiptNumber,
+    receiptNumber: buildOfficialReceiptNumber(
+      profile.memberId,
+      paymentDateIso,
+      payment.referenceId
+    ),
     memberName: profile.fullName,
     memberId: profile.memberId ?? "—",
     icPassport: profile.icPassport,
     email: profile.email,
     phone: profile.phone,
     organisation: profile.company,
-    description: `${purchase} — ${payment.membershipLabel}`,
+    description: membershipLine({
+      receiptNumber: "",
+      memberName: profile.fullName,
+      memberId: profile.memberId ?? "—",
+      icPassport: profile.icPassport,
+      email: profile.email,
+      phone: profile.phone,
+      organisation: profile.company,
+      description: "",
+      membershipLabel: payment.membershipLabel,
+      membershipType: profile.membershipType,
+      amount: payment.amount,
+      paymentDate: paymentDateIso,
+      paymentMethod: payment.paymentMethodLabel || "Bank transfer",
+      status: payment.paymentStatusLabel,
+    }),
     membershipLabel: payment.membershipLabel,
+    membershipType: profile.membershipType,
     amount: payment.amount,
-    paymentDate: formatReceiptDate(
-      payment.paymentVerifiedDate ?? payment.paymentDate
-    ),
+    paymentDate: formatInvoiceDate(paymentDateIso),
+    paymentDateIso,
     paymentMethod: payment.paymentMethodLabel || "Bank transfer",
     status: payment.paymentStatusLabel,
   }
 }
 
-function loadImage(src: string) {
-  return new Promise<HTMLImageElement>((resolve, reject) => {
-    const image = new Image()
-    image.onload = () => resolve(image)
-    image.onerror = () => reject(new Error("Failed to load PECAMP logo"))
-    image.src = src
-  })
-}
+const RECEIPT_BLUE = "#1155CC"
+const RECEIPT_SIDEBAR = "#CFE2F3"
+const RECEIPT_GREEN = "#D9EAD3"
+const RECEIPT_LINE = "#BFBFBF"
+const PDF_SCALE = 2
 
-function fitText(
-  context: CanvasRenderingContext2D,
-  text: string,
-  maxWidth: number
-) {
-  if (context.measureText(text).width <= maxWidth) return text
-  let value = text
-  while (value.length > 1 && context.measureText(`${value}…`).width > maxWidth) {
-    value = value.slice(0, -1)
-  }
-  return `${value}…`
+function pt(value: number) {
+  return value * PDF_SCALE
 }
 
 function wrapText(
@@ -127,9 +131,45 @@ function drawWrapped(
   return lines.length * lineHeight
 }
 
-async function renderPaymentReceiptCanvas(data: PaymentReceiptData) {
-  const width = 1240
-  const height = 1754
+function loadImage(src: string) {
+  return new Promise<HTMLImageElement>((resolve, reject) => {
+    const image = new Image()
+    image.onload = () => resolve(image)
+    image.onerror = () => reject(new Error(`Failed to load ${src}`))
+    image.src = src
+  })
+}
+
+function drawContainedImage(
+  context: CanvasRenderingContext2D,
+  image: HTMLImageElement,
+  x: number,
+  y: number,
+  width: number,
+  height: number
+) {
+  const scale = Math.min(width / image.width, height / image.height)
+  const drawWidth = image.width * scale
+  const drawHeight = image.height * scale
+  context.drawImage(
+    image,
+    x + (width - drawWidth) / 2,
+    y + (height - drawHeight) / 2,
+    drawWidth,
+    drawHeight
+  )
+}
+
+function paidAmountLabel(amount: number) {
+  return Number.isInteger(amount) ? String(amount) : formatAmount(amount)
+}
+
+async function renderPaymentReceiptCanvas(
+  data: PaymentReceiptData,
+  template: ReceiptTemplateData = getDefaultReceiptTemplate()
+) {
+  const width = Math.round(pt(595.32))
+  const height = Math.round(pt(841.92))
   const canvas = document.createElement("canvas")
   canvas.width = width
   canvas.height = height
@@ -139,179 +179,204 @@ async function renderPaymentReceiptCanvas(data: PaymentReceiptData) {
   context.fillStyle = "#ffffff"
   context.fillRect(0, 0, width, height)
 
-  const margin = 72
-  let logo: HTMLImageElement | null = null
+  const invoiceDate = formatInvoiceDate(data.paymentDateIso || data.paymentDate)
+  const amount = formatAmount(data.amount)
+  const paidAmount = paidAmountLabel(data.amount)
+
+  context.fillStyle = RECEIPT_BLUE
+  context.fillRect(pt(14.8), pt(110.3), pt(158), pt(87.6))
+  context.fillStyle = RECEIPT_SIDEBAR
+  context.fillRect(pt(14.8), pt(197.8), pt(158), pt(495.4))
+
+  context.fillStyle = "#ffffff"
+  context.font = `700 ${pt(20.6)}px Arial, sans-serif`
+  context.textAlign = "left"
+  context.fillText(template.title || "RECEIPT", pt(29.3), pt(168))
+
   try {
-    logo = await loadImage(LETTERHEAD.logoPath)
+    const logo = await loadImage("/pecamp-logo.png")
+    drawContainedImage(context, logo, pt(29.3), pt(214), pt(121), pt(51))
   } catch {
-    logo = null
+    // Keep the sidebar even if the logo cannot be loaded.
   }
 
-  const logoWidth = 168
-  const logoHeight = logo ? (logoWidth * logo.naturalHeight) / logo.naturalWidth : 0
-  if (logo) {
-    context.drawImage(logo, margin, 64, logoWidth, logoHeight)
+  context.fillStyle = "#222222"
+  context.font = `${pt(7)}px Arial, sans-serif`
+  let sidebarY = pt(297)
+  context.fillText(
+    `No. Pendaftaran: ${template.registrationNumber}`,
+    pt(27.4),
+    sidebarY
+  )
+  sidebarY += pt(14)
+  sidebarY += drawWrapped(
+    context,
+    template.malayName || template.englishName,
+    pt(27.4),
+    sidebarY,
+    pt(132),
+    pt(13.8)
+  )
+  sidebarY += pt(4)
+  sidebarY += drawWrapped(
+    context,
+    template.address,
+    pt(27.4),
+    sidebarY,
+    pt(132),
+    pt(13.8)
+  )
+  sidebarY += pt(6)
+  context.fillText(template.email, pt(27.4), sidebarY)
+  sidebarY += pt(15)
+  context.fillText(template.website, pt(27.4), sidebarY)
+
+  context.fillStyle = "#111111"
+  context.font = `700 ${pt(7.8)}px Arial, sans-serif`
+  context.textAlign = "right"
+  context.fillText(invoiceDate, pt(565.7), pt(208))
+  const receiptNo = `RECEIPT NO:${data.receiptNumber}`
+  context.fillText(receiptNo, pt(565.7), pt(238))
+  const receiptNoWidth = context.measureText(receiptNo).width
+  context.strokeStyle = RECEIPT_LINE
+  context.lineWidth = pt(0.9)
+  context.beginPath()
+  context.moveTo(pt(565.7) - receiptNoWidth, pt(243.3))
+  context.lineTo(pt(565.7), pt(243.3))
+  context.stroke()
+  context.textAlign = "left"
+
+  context.font = `700 ${pt(7.8)}px Arial, sans-serif`
+  context.fillText("BILL TO", pt(182.1), pt(297))
+  context.font = `${pt(7.8)}px Arial, sans-serif`
+  let billY = pt(311)
+  const billLines = [
+    data.memberName,
+    data.organisation,
+    data.email,
+    data.phone,
+  ].filter((line) => line && line !== "—")
+  for (const line of billLines) {
+    billY += drawWrapped(context, line, pt(182.1), billY, pt(370), pt(14.4))
   }
 
-  const textX = logo ? margin + logoWidth + 28 : margin
-  const textMax = width - margin - textX
-  context.fillStyle = "#1f4f78"
-  context.font = "700 26px Georgia, 'Times New Roman', serif"
-  const englishHeight = drawWrapped(
-    context,
-    LETTERHEAD.englishName,
-    textX,
-    88,
-    textMax,
-    32
-  )
-  context.fillStyle = "#343a40"
-  context.font = "18px Georgia, 'Times New Roman', serif"
-  const malayY = 88 + englishHeight + 10
-  const malayHeight = drawWrapped(
-    context,
-    LETTERHEAD.malayName,
-    textX,
-    malayY,
-    textMax,
-    24
-  )
-  context.fillStyle = "#495057"
-  context.font = "17px Arial, sans-serif"
-  const rosY = malayY + malayHeight + 18
-  context.fillText(`ROS Registration Number: ${LETTERHEAD.ros}`, textX, rosY)
-  context.fillText(`${LETTERHEAD.website}  |  ${LETTERHEAD.email}`, textX, rosY + 26)
-
-  const lineY = Math.max(logo ? 64 + logoHeight : rosY + 40, rosY + 48)
-  context.strokeStyle = "#75c044"
-  context.lineWidth = 6
-  context.beginPath()
-  context.moveTo(margin, lineY)
-  context.lineTo(width - margin, lineY)
-  context.stroke()
-  context.strokeStyle = "#26abdf"
-  context.lineWidth = 3
-  context.beginPath()
-  context.moveTo(margin, lineY + 10)
-  context.lineTo(width - margin, lineY + 10)
-  context.stroke()
-
-  context.fillStyle = "#1f4f78"
-  context.font = "700 42px Georgia, 'Times New Roman', serif"
-  context.fillText("OFFICIAL PAYMENT RECEIPT", margin, lineY + 78)
-
-  context.fillStyle = "#212529"
-  context.font = "22px Arial, sans-serif"
-  context.fillText(`Receipt No.  ${data.receiptNumber}`, margin, lineY + 124)
-  context.textAlign = "right"
-  context.fillText(`Date  ${data.paymentDate}`, width - margin, lineY + 124)
-  context.textAlign = "left"
-
-  const sectionY = lineY + 168
-  context.fillStyle = "#f4faf2"
-  context.strokeStyle = "#d7ead0"
-  context.lineWidth = 2
-  context.fillRect(margin, sectionY, width - margin * 2, 292)
-  context.strokeRect(margin, sectionY, width - margin * 2, 292)
-
-  context.fillStyle = "#1f4f78"
-  context.font = "700 22px Arial, sans-serif"
-  context.fillText("Received from", margin + 28, sectionY + 42)
-
-  const details: [string, string][] = [
-    ["Name", data.memberName],
-    ["Member ID", data.memberId],
-    ["IC / Passport", data.icPassport],
-    ["Email", data.email],
-    ["Phone", data.phone],
-    ["Organisation", data.organisation],
-  ]
-  details.forEach(([label, value], index) => {
-    const column = index < 3 ? 0 : 1
-    const row = index % 3
-    const x = margin + 28 + column * 540
-    const y = sectionY + 88 + row * 64
-    context.fillStyle = "#6c757d"
-    context.font = "16px Arial, sans-serif"
-    context.fillText(label, x, y)
-    context.fillStyle = "#212529"
-    context.font = "700 20px Arial, sans-serif"
-    context.fillText(fitText(context, value || "—", 500), x, y + 28)
-  })
-
-  const tableY = sectionY + 328
-  context.fillStyle = "#1f4f78"
-  context.fillRect(margin, tableY, width - margin * 2, 52)
+  const tableX = pt(180.4)
+  const tableY = pt(392.1)
+  const tableW = pt(385.3)
+  const tableHeaderH = pt(15.1)
+  const tableBodyH = pt(62.2)
+  context.fillStyle = RECEIPT_BLUE
+  context.fillRect(tableX, tableY, tableW, tableHeaderH)
   context.fillStyle = "#ffffff"
-  context.font = "700 18px Arial, sans-serif"
-  context.fillText("Description", margin + 24, tableY + 33)
+  context.font = `700 ${pt(7.8)}px Arial, sans-serif`
+  context.textAlign = "center"
+  context.fillText("DESCRIPTION", pt(285), pt(402.5))
+  context.fillText("QTY", pt(416.5), pt(402.5))
+  context.fillText("UNIT PRICE", pt(471.5), pt(402.5))
+  context.fillText("TOTAL", pt(532.5), pt(402.5))
+
+  context.strokeStyle = RECEIPT_LINE
+  context.lineWidth = pt(0.8)
+  context.strokeRect(tableX, tableY + tableHeaderH, tableW, tableBodyH)
+  const columnXs = [390.2, 443.6, 499.3]
+  for (const columnX of columnXs) {
+    context.beginPath()
+    context.moveTo(pt(columnX), tableY + tableHeaderH)
+    context.lineTo(pt(columnX), tableY + tableHeaderH + tableBodyH)
+    context.stroke()
+  }
+
+  context.fillStyle = "#111111"
+  context.font = `${pt(7.8)}px Arial, sans-serif`
+  context.textAlign = "left"
+  context.fillText(membershipLine(data), pt(182.1), pt(441))
+  context.textAlign = "center"
+  context.fillText("1", pt(416.5), pt(441))
   context.textAlign = "right"
-  context.fillText("Amount", width - margin - 24, tableY + 33)
+  context.fillText(amount, pt(493), pt(441))
+  context.fillText(amount, pt(558), pt(441))
   context.textAlign = "left"
 
-  context.fillStyle = "#ffffff"
-  context.fillRect(margin, tableY + 52, width - margin * 2, 118)
-  context.strokeStyle = "#dee2e6"
-  context.strokeRect(margin, tableY, width - margin * 2, 170)
-  context.fillStyle = "#212529"
-  context.font = "22px Arial, sans-serif"
-  drawWrapped(context, data.description, margin + 24, tableY + 96, 760, 30)
-  context.font = "700 24px Arial, sans-serif"
-  context.textAlign = "right"
-  context.fillText(formatMoney(data.amount), width - margin - 24, tableY + 104)
-  context.textAlign = "left"
+  context.font = `${pt(7.8)}px Arial, sans-serif`
+  context.fillText(`Note: ${template.note}`, pt(182.1), pt(493))
 
-  const metaY = tableY + 210
-  const meta: [string, string][] = [
-    ["Payment for", data.membershipLabel],
-    ["Payment method", data.paymentMethod],
-    ["Status", data.status],
+  const totals = [
+    ["SUBTOTAL", amount],
+    ["DISCOUNT", "0.00"],
+    ["SUBTOTAL LESS DISCOUNT", amount],
+    ["TAX RATE", "0.00%"],
+    ["TOTAL TAX", "0.00"],
+    ["SHIPPING/HANDLING", "0.00"],
   ]
-  meta.forEach(([label, value], index) => {
-    const y = metaY + index * 58
-    context.fillStyle = index % 2 === 0 ? "#f8f9fa" : "#ffffff"
-    context.fillRect(margin, y, width - margin * 2, 58)
-    context.fillStyle = "#6c757d"
-    context.font = "20px Arial, sans-serif"
-    context.fillText(label, margin + 24, y + 36)
-    context.fillStyle = "#212529"
-    context.font = "700 20px Arial, sans-serif"
+  let totalsY = pt(480)
+  context.font = `700 ${pt(7)}px Arial, sans-serif`
+  for (const [label, value] of totals) {
     context.textAlign = "right"
-    context.fillText(value, width - margin - 24, y + 36)
-    context.textAlign = "left"
-  })
+    context.fillText(label, pt(493), totalsY)
+    context.font = `${pt(7.8)}px Arial, sans-serif`
+    context.fillText(value, pt(558), totalsY)
+    context.strokeStyle = RECEIPT_LINE
+    context.beginPath()
+    context.moveTo(pt(499.7), totalsY + pt(5))
+    context.lineTo(pt(565.7), totalsY + pt(5))
+    context.stroke()
+    totalsY += pt(16.2)
+    context.font = `700 ${pt(7)}px Arial, sans-serif`
+  }
 
-  const totalY = metaY + meta.length * 58 + 28
-  context.fillStyle = "#eef8ea"
-  context.fillRect(margin, totalY, width - margin * 2, 96)
-  context.strokeStyle = "#75c044"
-  context.strokeRect(margin, totalY, width - margin * 2, 96)
-  context.fillStyle = "#1f4f78"
-  context.font = "700 24px Arial, sans-serif"
-  context.fillText("Total paid", margin + 24, totalY + 58)
-  context.font = "700 36px Arial, sans-serif"
-  context.textAlign = "right"
-  context.fillText(formatMoney(data.amount), width - margin - 24, totalY + 62)
+  context.strokeStyle = "#111111"
+  context.lineWidth = pt(0.8)
+  context.beginPath()
+  context.moveTo(pt(444), pt(566.2))
+  context.lineTo(pt(565.7), pt(566.2))
+  context.stroke()
+
+  context.fillStyle = "#111111"
+  context.font = `700 ${pt(10.3)}px Arial, sans-serif`
+  context.textAlign = "left"
+  context.fillText("Balance Paid", pt(437.4), pt(582))
+  context.fillStyle = RECEIPT_GREEN
+  context.fillRect(pt(499.7), pt(566.1), pt(28), pt(28.2))
+  context.fillRect(pt(529.5), pt(566.1), pt(36.2), pt(28.2))
+  context.fillStyle = "#111111"
+  context.font = `700 ${pt(10.3)}px Arial, sans-serif`
+  context.textAlign = "center"
+  context.fillText("RM", pt(513.7), pt(584.5))
+  context.fillText(paidAmount, pt(547.6), pt(584.5))
+  context.strokeStyle = "#111111"
+  context.beginPath()
+  context.moveTo(pt(499.7), pt(594.3))
+  context.lineTo(pt(565.7), pt(594.3))
+  context.stroke()
   context.textAlign = "left"
 
-  context.strokeStyle = "#75c044"
-  context.lineWidth = 3
+  if (template.treasurerSignatureUrl) {
+    try {
+      const signature = await loadImage(template.treasurerSignatureUrl)
+      drawContainedImage(context, signature, pt(180.4), pt(598), pt(175), pt(36))
+    } catch {
+      // Leave the signature line blank when no treasurer signature is available.
+    }
+  }
+
+  context.strokeStyle = "#111111"
   context.beginPath()
-  context.moveTo(margin, height - 120)
-  context.lineTo(width - margin, height - 120)
+  context.moveTo(pt(180.4), pt(636.5))
+  context.lineTo(pt(355.6), pt(636.5))
   context.stroke()
-  context.fillStyle = "#495057"
-  context.font = "18px Arial, sans-serif"
+  context.font = `${pt(7.8)}px Arial, sans-serif`
   context.fillText(
-    "This is a computer-generated receipt and does not require a signature.",
-    margin,
-    height - 78
+    `${template.treasurerName.toUpperCase()} (${template.treasurerRole})`,
+    pt(182.1),
+    pt(648)
   )
-  context.fillText(
-    `PECAMP  |  ROS ${LETTERHEAD.ros}  |  ${LETTERHEAD.website}`,
-    margin,
-    height - 48
-  )
+
+  try {
+    const stamp = await loadImage("/pecamp-receipt-stamp.png")
+    drawContainedImage(context, stamp, pt(378.4), pt(620.8), pt(105.6), pt(103.4))
+  } catch {
+    // Receipt remains valid without the stamp image.
+  }
 
   return canvas
 }
@@ -362,11 +427,25 @@ function downloadBlob(blob: Blob, filename: string) {
   URL.revokeObjectURL(url)
 }
 
+export async function fetchReceiptTemplate(): Promise<ReceiptTemplateData> {
+  try {
+    const res = await fetch("/api/receipts/template", { credentials: "include" })
+    if (!res.ok) return getDefaultReceiptTemplate()
+    return (await res.json()) as ReceiptTemplateData
+  } catch {
+    return getDefaultReceiptTemplate()
+  }
+}
+
 export async function downloadPaymentReceiptPdf(
   data: PaymentReceiptData,
-  filename: string
+  filename: string,
+  template?: ReceiptTemplateData
 ) {
-  const canvas = await renderPaymentReceiptCanvas(data)
+  const canvas = await renderPaymentReceiptCanvas(
+    data,
+    template ?? (await fetchReceiptTemplate())
+  )
   const jpeg = await canvasToJpeg(canvas)
   const pageWidth = 595
   const pageHeight = 842

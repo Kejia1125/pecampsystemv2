@@ -1,6 +1,7 @@
 import { connectDB } from "@/lib/mongodb"
 import { MembershipApplicationModel } from "@/lib/models/membership-application"
 import { computeMemberExpiryDate } from "@/lib/member-profile"
+import { formatIsoDate } from "@/lib/date-format"
 import { isNonExpiringMembership } from "@/lib/membership-config"
 import {
   sendMembershipExpiryEmail,
@@ -37,11 +38,7 @@ function calendarDaysUntil(expiryDate: Date, now = new Date()) {
 }
 
 function formatExpiryDate(expiryDate: Date) {
-  return expiryDate.toLocaleDateString("en-MY", {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  })
+  return formatIsoDate(expiryDate)
 }
 
 export async function sendMembershipRenewalReminders() {

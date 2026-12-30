@@ -36,6 +36,7 @@ export function MembershipCertificate({
     }
   }, [
     data.memberId,
+    data.certificateNumber,
     data.memberName,
     data.membershipType,
     data.title,

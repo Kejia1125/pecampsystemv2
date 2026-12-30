@@ -5,6 +5,7 @@ import { EventModel } from "@/lib/models/event"
 import {
   compareEventApplicationsByPending,
   serializeEventApplication,
+  withApplicantContact,
 } from "@/lib/event-utils"
 import {
   getMemberSearchIndex,
@@ -30,7 +31,10 @@ export async function GET() {
         .map((app) => {
           const profile = lookupMemberSearchProfile(memberIndex, app.applicantIcPassport)
           return {
-            ...serializeEventApplication(app, eventById.get(app.eventId ?? "")),
+            ...withApplicantContact(
+              serializeEventApplication(app, eventById.get(app.eventId ?? "")),
+              profile
+            ),
             applicantIcPassport: app.applicantIcPassport,
             applicantInstitution: profile?.institution ?? "",
             applicantMembershipNumber: profile?.certificateNumber ?? null,

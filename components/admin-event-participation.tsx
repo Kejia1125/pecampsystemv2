@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import { Badge } from "@/components/ui/badge"
+import { formatIsoDate } from "@/lib/date-format"
 import { SearchBar } from "@/components/search-bar"
 import { matchesMemberSearch, matchesSearchQuery } from "@/lib/member-search"
 import {
@@ -28,6 +29,7 @@ export type EventParticipationRecord = {
   eventStatus: string
   memberName: string
   memberEmail: string
+  memberPhone: string
   icPassport: string
   memberId: string | null
   certificateNumber: string | null
@@ -39,14 +41,7 @@ export type EventParticipationRecord = {
 }
 
 function formatDate(value: string) {
-  if (!value) return "—"
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return value
-  return date.toLocaleDateString("en-MY", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  })
+  return formatIsoDate(value)
 }
 
 function roleLabel(role: EventParticipationRecord["role"]) {
@@ -88,6 +83,7 @@ export function EventParticipationTable({
       matchesSearchQuery(searchQuery, [
         record.eventTitle,
         record.memberEmail,
+        record.memberPhone,
         record.role,
         record.status,
         record.details,
@@ -103,7 +99,7 @@ export function EventParticipationTable({
             <SearchBar
               value={searchQuery}
               onChange={onSearchQueryChange}
-              placeholder="Search by name, IC, member ID, membership number, or institution"
+              placeholder="Search by name, email, phone, IC, member ID, or institution"
               className="sm:w-[360px]"
             />
           )}
@@ -137,6 +133,7 @@ export function EventParticipationTable({
           <TableHeader>
             <TableRow>
               <TableHead>Member</TableHead>
+              <TableHead>Contact</TableHead>
               {showEventColumn && <TableHead>Event</TableHead>}
               <TableHead>Role</TableHead>
               <TableHead>Status</TableHead>
@@ -152,7 +149,13 @@ export function EventParticipationTable({
                     {record.memberId ?? "—"} · {record.icPassport}
                   </p>
                   <p className="text-xs text-muted-foreground">
-                    {record.institution || record.memberEmail}
+                    {record.institution || "—"}
+                  </p>
+                </TableCell>
+                <TableCell>
+                  <p className="text-sm">{record.memberEmail || "—"}</p>
+                  <p className="text-sm text-muted-foreground">
+                    {record.memberPhone || "—"}
                   </p>
                 </TableCell>
                 {showEventColumn && (

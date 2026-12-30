@@ -34,6 +34,7 @@ function mapApplication(app: Record<string, unknown>) {
     certificateNumber: (app.certificateNumber as string | undefined) ?? null,
     institution: (app.company as string | undefined) ?? "",
     email: app.email,
+    phone: (app.phone as string | undefined) ?? "",
     membershipType: app.membershipType,
     membershipLabel: getMembershipLabel(
       app.membershipType as Parameters<typeof getMembershipLabel>[0]
@@ -59,6 +60,7 @@ function mapRenewal(
     memberId?: string | null
     certificateNumber?: string | null
     institution?: string
+    phone?: string
   } | null
 ) {
   return {
@@ -72,6 +74,7 @@ function mapRenewal(
     certificateNumber: member?.certificateNumber ?? null,
     institution: member?.institution ?? "",
     email: member?.email ?? "",
+    phone: member?.phone ?? "",
     membershipType: renewal.membershipType,
     membershipLabel: getMembershipLabel(
       renewal.membershipType as Parameters<typeof getMembershipLabel>[0]
@@ -120,6 +123,7 @@ export async function GET() {
             memberId: 1,
             certificateNumber: 1,
             company: 1,
+            phone: 1,
           })
           .lean()
       : []
@@ -140,6 +144,7 @@ export async function GET() {
           memberId: profile?.memberId ?? member?.memberId ?? null,
           certificateNumber: profile?.certificateNumber ?? member?.certificateNumber ?? null,
           institution: profile?.institution ?? member?.company ?? "",
+          phone: member?.phone ?? "",
         })
       }),
     ].sort((a, b) => {

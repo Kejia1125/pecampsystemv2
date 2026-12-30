@@ -21,6 +21,7 @@ type MemberEventApplication = {
   status: string
   submittedAt?: string
   details?: string
+  rejectionReason?: string
   speakerTopic?: string
   speakerBio?: string
   speakerExperience?: string
@@ -216,6 +217,9 @@ export default function MemberEventDetailsPage() {
                   <p className="font-medium capitalize">{application.type.replaceAll("_", " ")}</p>
                   {application.details ? (
                     <p className="text-sm text-muted-foreground">{application.details}</p>
+                  ) : null}
+                  {application.status === "rejected" && application.rejectionReason ? (
+                    <p className="text-sm text-red-600">Remarks: {application.rejectionReason}</p>
                   ) : null}
                 </div>
                 <Badge variant="outline" className="w-fit capitalize">

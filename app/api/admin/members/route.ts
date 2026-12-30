@@ -23,6 +23,10 @@ import {
   getExistingAccountConflict,
   releaseRejectedAccounts,
 } from "@/lib/existing-account"
+import {
+  getBackgroundFieldError,
+  readBackgroundFields,
+} from "@/lib/membership-background"
 
 export async function POST(request: Request) {
   try {
@@ -39,6 +43,7 @@ export async function POST(request: Request) {
     const occupation = body.occupation?.toString() ?? ""
     const company = body.company?.toString() ?? ""
     const membershipType = body.membershipType?.toString() ?? "fellowship"
+    const backgroundFields = readBackgroundFields(body as Record<string, unknown>)
 
     const required = {
       fullName,
@@ -49,6 +54,9 @@ export async function POST(request: Request) {
       gender,
       occupation,
       company,
+      academicQualifications: backgroundFields.academicQualifications ?? "",
+      professionalBackground: backgroundFields.professionalBackground ?? "",
+      fieldOfExpertise: backgroundFields.fieldOfExpertise ?? "",
     }
 
     for (const [key, value] of Object.entries(required)) {
@@ -66,6 +74,11 @@ export async function POST(request: Request) {
         { error: "Admin can add members with fellowship type" },
         { status: 400 }
       )
+    }
+
+    const backgroundError = getBackgroundFieldError("fellowship", backgroundFields)
+    if (backgroundError) {
+      return NextResponse.json({ error: backgroundError }, { status: 400 })
     }
 
     const ic = normalizeIcPassport(icPassport)
@@ -101,6 +114,9 @@ export async function POST(request: Request) {
       gender,
       occupation: occupation.trim(),
       company: organisation.name,
+      academicQualifications: backgroundFields.academicQualifications,
+      professionalBackground: backgroundFields.professionalBackground,
+      fieldOfExpertise: backgroundFields.fieldOfExpertise,
       membershipType: "fellowship",
       passwordHash,
       mustSetPassword: true,

@@ -8,6 +8,7 @@ import {
   sendPaymentNotificationEmail,
   trySendEmail,
 } from "@/lib/email"
+import { buildCertificateNumber } from "@/lib/certificate-utils"
 
 export async function PATCH(
   request: Request,
@@ -70,6 +71,19 @@ export async function PATCH(
               ? currentExpiry
               : now
           member.accountActive = true
+          if (renewal.upgradeToLifetime || renewal.membershipType === "lifetime") {
+            member.membershipType = "lifetime"
+            member.paymentAmount = renewal.amount
+            if (member.memberId) {
+              member.certificateMemberId = member.memberId
+              if (member.certificateIssued) {
+                member.certificateNumber = buildCertificateNumber(
+                  member.memberId,
+                  member.certificateIssueDate
+                )
+              }
+            }
+          }
           await member.save()
         }
       } else {

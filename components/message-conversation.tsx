@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import { cn } from "@/lib/utils"
+import { formatIsoDate, formatIsoDateTime } from "@/lib/date-format"
 import type { Message } from "@/lib/types"
 import {
   isSentByCurrentUser,
@@ -32,19 +33,11 @@ function formatConversationTime(dateString: string) {
   if (diffHours < 24) return `${diffHours}h ago`
   const diffDays = Math.floor(diffHours / 24)
   if (diffDays < 7) return `${diffDays}d ago`
-  return date.toLocaleDateString("en-MY", {
-    day: "numeric",
-    month: "short",
-  })
+  return formatIsoDate(date)
 }
 
 function formatBubbleTime(dateString: string) {
-  return new Date(dateString).toLocaleString("en-MY", {
-    day: "numeric",
-    month: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-  })
+  return formatIsoDateTime(dateString)
 }
 
 type MessageConversationPanelProps = {

@@ -8,11 +8,13 @@ export type MemberSearchProfile = {
   applicationId: string
   certificateNumber: string | null
   institution: string
+  email: string
+  phone: string
 }
 
 export async function getMemberSearchIndex() {
   const members = await MembershipApplicationModel.find()
-    .select("fullName icPassport memberId applicationId certificateNumber company")
+    .select("fullName icPassport memberId applicationId certificateNumber company email phone")
     .lean()
 
   const byIc = new Map<string, MemberSearchProfile>()
@@ -25,6 +27,8 @@ export async function getMemberSearchIndex() {
       applicationId: member.applicationId,
       certificateNumber: member.certificateNumber ?? null,
       institution: member.company ?? "",
+      email: member.email ?? "",
+      phone: member.phone ?? "",
     }
     byIc.set(member.icPassport, profile)
     byIc.set(normalizeIcPassport(member.icPassport), profile)
