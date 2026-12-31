@@ -1,42 +1,44 @@
-2026-12-30T16:50:49Z INF Thank you for trying Cloudflare Tunnel. Doing so, without a Cloudflare account, is a quick way to experiment and try it out. However, be aware that these account-less Tunnels have no uptime guarantee, are subject to the Cloudflare Online Services Terms of Use (https://www.cloudflare.com/website-terms/), and Cloudflare reserves the right to investigate your use of Tunnels for violations of such terms. If you intend to use Tunnels in production you should use a pre-created named tunnel by following: https://developers.cloudflare.com/cloudflare-one/connections/connect-apps
-2026-12-30T16:50:49Z INF Requesting new quick Tunnel on trycloudflare.com...
-2026-12-30T16:50:53Z INF +--------------------------------------------------------------------------------------------+
-2026-12-30T16:50:53Z INF |  Your quick Tunnel has been created! Visit it at (it may take some time to be reachable):  |
-2026-12-30T16:50:53Z INF |  https://clock-own-audio-future.z1.trycloudflare.com                                       |
-2026-12-30T16:50:53Z INF +--------------------------------------------------------------------------------------------+
-2026-12-30T16:50:53Z INF Cannot determine default configuration path. No file [config.yml config.yaml] in [~/.cloudflared ~/.cloudflare-warp ~/cloudflare-warp]
-2026-12-30T16:50:53Z INF Version 2026.12.2 (Checksum 6957105acaf646bd45a85f651057bde93738a7124dc41d6324f8abfe530a7264)
-2026-12-30T16:50:53Z INF GOOS: windows, GOVersion: go1.27.5, GoArch: amd64
-2026-12-30T16:50:53Z INF Settings: map[ha-connections:1 p:http2 protocol:http2 url:http://localhost:3000]
-2026-12-30T16:50:53Z INF cloudflared will not automatically update on Windows systems.
-2026-12-30T16:50:53Z INF Generated Connector ID: 0af33ace-25af-465b-ae6a-9a75282d764b
-2026-12-30T16:50:53Z INF Initial protocol http2
-2026-12-30T16:50:53Z INF ICMP proxy will use 192.168.100.102 as source for IPv4
-2026-12-30T16:50:53Z INF ICMP proxy will use fe80::1ed2:1cee:beb5:a5dd in zone Wi-Fi as source for IPv6
-2026-12-30T16:50:53Z INF cloudflared does not support loading the system root certificate pool on Windows. Please use --origin-ca-pool <PATH> to specify the path to the certificate pool
-2026-12-30T16:50:53Z INF ICMP proxy will use 192.168.100.102 as source for IPv4
-2026-12-30T16:50:53Z INF Tunnel connection curve preferences: [X25519MLKEM768 CurveP256] connIndex=0 event=0 ip=198.41.192.27
-2026-12-30T16:50:53Z INF ICMP proxy will use fe80::1ed2:1cee:beb5:a5dd in zone Wi-Fi as source for IPv6
-2026-12-30T16:50:53Z INF Starting metrics server on 127.0.0.1:20241/metrics
-2026-12-30T16:50:53Z INF +--------------------------------------------------------------------------------------+
-2026-12-30T16:50:53Z INF |                               CONNECTIVITY PRE-CHECKS                                |
-2026-12-30T16:50:53Z INF +--------------------------------------------------------------------------------------+
-2026-12-30T16:50:53Z INF |  COMPONENT         TARGET                     STATUS  DETAILS                        |
-2026-12-30T16:50:53Z INF |  DNS Resolution    region1.v2.argotunnel.com  PASS    DNS Resolved successfully      |
-2026-12-30T16:50:53Z INF |  DNS Resolution    region2.v2.argotunnel.com  PASS    DNS Resolved successfully      |
-2026-12-30T16:50:53Z INF |  UDP Connectivity  region1.v2.argotunnel.com  PASS    QUIC connection successful     |
-2026-12-30T16:50:53Z INF |  UDP Connectivity  region2.v2.argotunnel.com  PASS    QUIC connection successful     |
-2026-12-30T16:50:53Z INF |  TCP Connectivity  region1.v2.argotunnel.com  PASS    HTTP/2 connection successful   |
-2026-12-30T16:50:53Z INF |  TCP Connectivity  region2.v2.argotunnel.com  PASS    HTTP/2 connection successful   |
-2026-12-30T16:50:53Z INF |  Cloudflare API    api.cloudflare.com:443     PASS    API is reachable               |
-2026-12-30T16:50:53Z INF |                                                                                      |
-2026-12-30T16:50:53Z INF |  SUMMARY: Environment is healthy. cloudflared will use 'http2' as primary protocol.  |
-2026-12-30T16:50:53Z INF +--------------------------------------------------------------------------------------+
-2026-12-30T16:50:53Z INF precheck component="DNS Resolution" details="DNS Resolved successfully" run_id=16b0ff41-d012-4f5c-a943-c69c21e12ec1 status=pass target=region1.v2.argotunnel.com
-2026-12-30T16:50:53Z INF precheck component="DNS Resolution" details="DNS Resolved successfully" run_id=16b0ff41-d012-4f5c-a943-c69c21e12ec1 status=pass target=region2.v2.argotunnel.com
-2026-12-30T16:50:53Z INF precheck component="UDP Connectivity" details="QUIC connection successful" run_id=16b0ff41-d012-4f5c-a943-c69c21e12ec1 status=pass target=region1.v2.argotunnel.com
-2026-12-30T16:50:53Z INF precheck component="UDP Connectivity" details="QUIC connection successful" run_id=16b0ff41-d012-4f5c-a943-c69c21e12ec1 status=pass target=region2.v2.argotunnel.com
-2026-12-30T16:50:53Z INF precheck component="TCP Connectivity" details="HTTP/2 connection successful" run_id=16b0ff41-d012-4f5c-a943-c69c21e12ec1 status=pass target=region1.v2.argotunnel.com
-2026-12-30T16:50:53Z INF precheck component="TCP Connectivity" details="HTTP/2 connection successful" run_id=16b0ff41-d012-4f5c-a943-c69c21e12ec1 status=pass target=region2.v2.argotunnel.com
-2026-12-30T16:50:53Z INF precheck component="Cloudflare API" details="API is reachable" run_id=16b0ff41-d012-4f5c-a943-c69c21e12ec1 status=pass target=api.cloudflare.com:443
-2026-12-30T16:50:53Z INF precheck complete hard_fail=false run_id=16b0ff41-d012-4f5c-a943-c69c21e12ec1 suggested_protocol=http2
+2026-12-31T02:40:40Z INF Thank you for trying Cloudflare Tunnel. Doing so, without a Cloudflare account, is a quick way to experiment and try it out. However, be aware that these account-less Tunnels have no uptime guarantee, are subject to the Cloudflare Online Services Terms of Use (https://www.cloudflare.com/website-terms/), and Cloudflare reserves the right to investigate your use of Tunnels for violations of such terms. If you intend to use Tunnels in production you should use a pre-created named tunnel by following: https://developers.cloudflare.com/cloudflare-one/connections/connect-apps
+2026-12-31T02:40:40Z INF Requesting new quick Tunnel on trycloudflare.com...
+2026-12-31T02:40:46Z INF +--------------------------------------------------------------------------------------------+
+2026-12-31T02:40:46Z INF |  Your quick Tunnel has been created! Visit it at (it may take some time to be reachable):  |
+2026-12-31T02:40:46Z INF |  https://tool-assembly-attention-rand.trycloudflare.com                                    |
+2026-12-31T02:40:46Z INF +--------------------------------------------------------------------------------------------+
+2026-12-31T02:40:46Z INF Cannot determine default configuration path. No file [config.yml config.yaml] in [~/.cloudflared ~/.cloudflare-warp ~/cloudflare-warp]
+2026-12-31T02:40:46Z INF Version 2026.12.2 (Checksum 6957105acaf646bd45a85f651057bde93738a7124dc41d6324f8abfe530a7264)
+2026-12-31T02:40:46Z INF GOOS: windows, GOVersion: go1.27.5, GoArch: amd64
+2026-12-31T02:40:46Z INF Settings: map[ha-connections:1 p:http2 protocol:http2 url:http://localhost:3000]
+2026-12-31T02:40:46Z INF cloudflared will not automatically update on Windows systems.
+2026-12-31T02:40:46Z INF Generated Connector ID: 505f1792-3c3f-4bb4-8199-acde1a7bd020
+2026-12-31T02:40:46Z INF Initial protocol http2
+2026-12-31T02:40:46Z INF ICMP proxy will use 192.168.100.102 as source for IPv4
+2026-12-31T02:40:46Z INF ICMP proxy will use fe80::1ed2:1cee:beb5:a5dd in zone Wi-Fi as source for IPv6
+2026-12-31T02:40:46Z INF cloudflared does not support loading the system root certificate pool on Windows. Please use --origin-ca-pool <PATH> to specify the path to the certificate pool
+2026-12-31T02:40:46Z INF ICMP proxy will use 192.168.100.102 as source for IPv4
+2026-12-31T02:40:46Z INF Tunnel connection curve preferences: [X25519MLKEM768 CurveP256] connIndex=0 event=0 ip=198.41.200.43
+2026-12-31T02:40:46Z INF ICMP proxy will use fe80::1ed2:1cee:beb5:a5dd in zone Wi-Fi as source for IPv6
+2026-12-31T02:40:46Z INF Starting metrics server on 127.0.0.1:20241/metrics
+2026-12-31T02:40:47Z INF +--------------------------------------------------------------------------------------+
+2026-12-31T02:40:47Z INF |                               CONNECTIVITY PRE-CHECKS                                |
+2026-12-31T02:40:47Z INF +--------------------------------------------------------------------------------------+
+2026-12-31T02:40:47Z INF |  COMPONENT         TARGET                     STATUS  DETAILS                        |
+2026-12-31T02:40:47Z INF |  DNS Resolution    region1.v2.argotunnel.com  PASS    DNS Resolved successfully      |
+2026-12-31T02:40:47Z INF |  DNS Resolution    region2.v2.argotunnel.com  PASS    DNS Resolved successfully      |
+2026-12-31T02:40:47Z INF |  UDP Connectivity  region1.v2.argotunnel.com  PASS    QUIC connection successful     |
+2026-12-31T02:40:47Z INF |  UDP Connectivity  region2.v2.argotunnel.com  PASS    QUIC connection successful     |
+2026-12-31T02:40:47Z INF |  TCP Connectivity  region1.v2.argotunnel.com  PASS    HTTP/2 connection successful   |
+2026-12-31T02:40:47Z INF |  TCP Connectivity  region2.v2.argotunnel.com  PASS    HTTP/2 connection successful   |
+2026-12-31T02:40:47Z INF |  Cloudflare API    api.cloudflare.com:443     PASS    API is reachable               |
+2026-12-31T02:40:47Z INF |                                                                                      |
+2026-12-31T02:40:47Z INF |  SUMMARY: Environment is healthy. cloudflared will use 'http2' as primary protocol.  |
+2026-12-31T02:40:47Z INF +--------------------------------------------------------------------------------------+
+2026-12-31T02:40:47Z INF precheck component="DNS Resolution" details="DNS Resolved successfully" run_id=dca669d8-18a3-49f7-8e0d-5ec7fce6d97f status=pass target=region1.v2.argotunnel.com
+2026-12-31T02:40:47Z INF precheck component="DNS Resolution" details="DNS Resolved successfully" run_id=dca669d8-18a3-49f7-8e0d-5ec7fce6d97f status=pass target=region2.v2.argotunnel.com
+2026-12-31T02:40:47Z INF precheck component="UDP Connectivity" details="QUIC connection successful" run_id=dca669d8-18a3-49f7-8e0d-5ec7fce6d97f status=pass target=region1.v2.argotunnel.com
+2026-12-31T02:40:47Z INF precheck component="UDP Connectivity" details="QUIC connection successful" run_id=dca669d8-18a3-49f7-8e0d-5ec7fce6d97f status=pass target=region2.v2.argotunnel.com
+2026-12-31T02:40:47Z INF precheck component="TCP Connectivity" details="HTTP/2 connection successful" run_id=dca669d8-18a3-49f7-8e0d-5ec7fce6d97f status=pass target=region1.v2.argotunnel.com
+2026-12-31T02:40:47Z INF precheck component="TCP Connectivity" details="HTTP/2 connection successful" run_id=dca669d8-18a3-49f7-8e0d-5ec7fce6d97f status=pass target=region2.v2.argotunnel.com
+2026-12-31T02:40:47Z INF precheck component="Cloudflare API" details="API is reachable" run_id=dca669d8-18a3-49f7-8e0d-5ec7fce6d97f status=pass target=api.cloudflare.com:443
+2026-12-31T02:40:47Z INF precheck complete hard_fail=false run_id=dca669d8-18a3-49f7-8e0d-5ec7fce6d97f suggested_protocol=http2
+2026-12-31T02:40:47Z INF Registered tunnel connection connIndex=0 connection=d080df4d-dca7-4631-8135-282b624ca86d event=0 ip=198.41.200.43 key_exchange=X25519MLKEM768 location=sin24 protocol=http2 signature_algorithm=ECDSA
+2026-12-31T02:40:51Z ERR Failed to initialize DNS local resolver error="lookup region1.v2.argotunnel.com: i/o timeout"

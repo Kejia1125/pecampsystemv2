@@ -48,6 +48,7 @@ export async function PATCH(
     const member = await MembershipApplicationModel.findById(review.memberRecordId)
     if (member) {
       member.company = organisation.name
+      if (member.membershipType === "student") member.university = organisation.name
       await member.save()
     }
 

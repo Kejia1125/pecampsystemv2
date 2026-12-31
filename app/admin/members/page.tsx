@@ -193,7 +193,6 @@ const emptyEditForm = () => ({
   occupation: "",
   company: "",
   membershipType: "ordinary" as RegistrationMembershipType,
-  university: "",
   programmeOfStudy: "",
   fieldOfStudy: "",
   academicQualifications: "",
@@ -564,9 +563,8 @@ function AdminMembersPageContent() {
       dateOfBirth: toDateInputValue(member.dateOfBirth),
       gender: member.gender.trim().toLowerCase(),
       occupation: member.occupation,
-      company: member.company,
+      company: member.company || member.university || "",
       membershipType: member.membershipType as RegistrationMembershipType,
-      university: member.university ?? "",
       programmeOfStudy: member.programmeOfStudy ?? "",
       fieldOfStudy: member.fieldOfStudy ?? "",
       academicQualifications: member.academicQualifications ?? "",
@@ -587,22 +585,17 @@ function AdminMembersPageContent() {
       !editForm.dateOfBirth.trim() ||
       !editForm.gender.trim() ||
       !editForm.occupation.trim() ||
-      (editForm.membershipType === "student"
-        ? !editForm.university.trim()
-        : !editForm.company.trim())
+      !editForm.company.trim()
     ) {
       toast.error("Please fill in all required member fields")
       return
     }
     if (editForm.membershipType === "student") {
       const startedStudentDetails =
-        editForm.university.trim() ||
-        editForm.programmeOfStudy.trim() ||
-        editForm.fieldOfStudy.trim()
+        editForm.programmeOfStudy.trim() || editForm.fieldOfStudy.trim()
       if (
         startedStudentDetails &&
-        (!editForm.university.trim() ||
-          !editForm.programmeOfStudy.trim() ||
+        (!editForm.programmeOfStudy.trim() ||
           !editForm.fieldOfStudy.trim())
       ) {
         toast.error("Please complete the student academic details")
@@ -632,12 +625,8 @@ function AdminMembersPageContent() {
       dateOfBirth: editForm.dateOfBirth,
       gender: editForm.gender,
       occupation: editForm.occupation.trim(),
-      company:
-        editForm.membershipType === "student"
-          ? editForm.university.trim()
-          : editForm.company.trim(),
+      company: editForm.company.trim(),
       membershipType: editForm.membershipType,
-      university: editForm.university.trim(),
       programmeOfStudy: editForm.programmeOfStudy.trim(),
       fieldOfStudy: editForm.fieldOfStudy.trim(),
       academicQualifications: editForm.academicQualifications.trim(),
@@ -658,7 +647,8 @@ function AdminMembersPageContent() {
               gender: payload.gender,
               occupation: payload.occupation,
               company: payload.company,
-              university: payload.university,
+              university:
+                payload.membershipType === "student" ? payload.company : member.university,
               programmeOfStudy: payload.programmeOfStudy,
               fieldOfStudy: payload.fieldOfStudy,
               academicQualifications: payload.academicQualifications,
@@ -1650,9 +1640,9 @@ function AdminMembersPageContent() {
                     {selectedMember.membershipType === "student" ? (
                       <>
                         <div className="sm:col-span-2">
-                          <p className="text-muted-foreground">University</p>
+                          <p className="text-muted-foreground">Organisation</p>
                           <p className="font-medium">
-                            {selectedMember.university || selectedMember.company || "—"}
+                            {selectedMember.company || selectedMember.university || "—"}
                           </p>
                         </div>
                         <div>
@@ -2065,7 +2055,6 @@ function AdminMembersPageContent() {
                   </SelectContent>
                 </Select>
               </div>
-              {editForm.membershipType !== "student" && (
               <div className="space-y-2">
                 <OrganisationField
                   id="editCompany"
@@ -2075,23 +2064,8 @@ function AdminMembersPageContent() {
                   }
                 />
               </div>
-              )}
               {editForm.membershipType === "student" ? (
                 <>
-                  <div className="space-y-2 sm:col-span-2">
-                    <Label htmlFor="editUniversity">University *</Label>
-                    <Input
-                      id="editUniversity"
-                      className="w-full"
-                      value={editForm.university}
-                      onChange={(e) =>
-                        setEditForm((prev) => ({
-                          ...prev,
-                          university: e.target.value,
-                        }))
-                      }
-                    />
-                  </div>
                   <div className="space-y-2">
                     <Label htmlFor="editProgramme">Programme of Study *</Label>
                     <Input

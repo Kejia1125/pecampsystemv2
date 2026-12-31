@@ -109,7 +109,6 @@ export default function MemberProfilePage() {
     gender: "",
     occupation: "",
     company: "",
-    university: "",
     programmeOfStudy: "",
     fieldOfStudy: "",
     academicQualifications: "",
@@ -160,8 +159,7 @@ export default function MemberProfilePage() {
         dateOfBirth: toDateInputValue(profile.dateOfBirth),
         gender: profile.gender,
         occupation: profile.occupation,
-        company: profile.company,
-        university: profile.university ?? "",
+        company: profile.company || profile.university || "",
         programmeOfStudy: profile.programmeOfStudy ?? "",
         fieldOfStudy: profile.fieldOfStudy ?? "",
         academicQualifications: profile.academicQualifications ?? "",
@@ -172,13 +170,7 @@ export default function MemberProfilePage() {
   }, [profile])
 
   const handleSaveProfile = async () => {
-    const payload = {
-      ...editForm,
-      company:
-        profile?.membershipType === "student"
-          ? editForm.university.trim()
-          : editForm.company,
-    }
+    const payload = { ...editForm }
     setEditOpen(false)
     setIsSaving(true)
     try {
@@ -380,8 +372,8 @@ export default function MemberProfilePage() {
                       <>
                         <DetailRow
                           icon={Building2}
-                          label="University"
-                          value={profile.university || profile.company || "—"}
+                          label="Organisation"
+                          value={profile.company || profile.university || "—"}
                         />
                         <DetailRow
                           icon={Briefcase}
@@ -746,7 +738,6 @@ export default function MemberProfilePage() {
                     }
                   />
                 </div>
-                {profile?.membershipType !== "student" && (
                 <OrganisationField
                   id="edit-company"
                   value={editForm.company}
@@ -754,22 +745,8 @@ export default function MemberProfilePage() {
                     setEditForm((prev) => ({ ...prev, company }))
                   }
                 />
-                )}
                 {profile?.membershipType === "student" ? (
                   <>
-                    <div className="space-y-2">
-                      <Label htmlFor="edit-university">University</Label>
-                      <Input
-                        id="edit-university"
-                        value={editForm.university}
-                        onChange={(e) =>
-                          setEditForm((prev) => ({
-                            ...prev,
-                            university: e.target.value,
-                          }))
-                        }
-                      />
-                    </div>
                     <div className="space-y-2">
                       <Label htmlFor="edit-programme">Programme of Study</Label>
                       <Input

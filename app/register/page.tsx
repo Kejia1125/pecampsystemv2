@@ -43,7 +43,6 @@ export default function RegisterPage() {
     occupation: "",
     company: "",
     membershipType: "",
-    university: "",
     programmeOfStudy: "",
     fieldOfStudy: "",
     academicQualifications: "",
@@ -100,7 +99,7 @@ export default function RegisterPage() {
       newErrors.occupation = "Occupation is required"
     }
     
-    if (formData.membershipType !== "student" && !formData.company.trim()) {
+    if (formData.membershipType && !formData.company.trim()) {
       newErrors.company = "Organisation is required"
     }
     
@@ -132,7 +131,6 @@ export default function RegisterPage() {
       newErrors.studentProof = "Student status proof is required"
     }
     if (formData.membershipType === "student") {
-      if (!formData.university.trim()) newErrors.university = "University is required"
       if (!formData.programmeOfStudy.trim()) {
         newErrors.programmeOfStudy = "Programme of study is required"
       }
@@ -183,10 +181,6 @@ export default function RegisterPage() {
       const payload = new FormData()
       Object.entries(formData).forEach(([key, value]) => {
         if (key === "confirmPassword") return
-        if (key === "company" && formData.membershipType === "student") {
-          payload.append("company", formData.university.trim())
-          return
-        }
         payload.append(key, value)
       })
       if (proofFile) payload.append("proofOfPayment", proofFile)
@@ -360,8 +354,8 @@ export default function RegisterPage() {
                   <div className="space-y-4 pt-4 border-t">
                     <h3 className="font-semibold text-sm text-muted-foreground uppercase tracking-wide">Professional Information</h3>
                     
-                    {/* Occupation and Company Row */}
-                    <div className="grid gap-4 sm:grid-cols-2">
+                    {/* Occupation */}
+                    <div>
                       <div className="space-y-2">
                         <Label htmlFor="occupation">Occupation *</Label>
                         <Input
@@ -375,14 +369,6 @@ export default function RegisterPage() {
                           <p className="text-sm text-destructive">{errors.occupation}</p>
                         )}
                       </div>
-                      {formData.membershipType !== "student" && (
-                        <OrganisationField
-                          id="company"
-                          value={formData.company}
-                          onChange={(company) => setFormData({ ...formData, company })}
-                          error={errors.company}
-                        />
-                      )}
                     </div>
                   </div>
 
@@ -412,22 +398,18 @@ export default function RegisterPage() {
                       {errors.membershipType && (
                         <p className="text-sm text-destructive">{errors.membershipType}</p>
                       )}
+                      {formData.membershipType && (
+                        <div className="py-2">
+                          <OrganisationField
+                            id="company"
+                            value={formData.company}
+                            onChange={(company) => setFormData({ ...formData, company })}
+                            error={errors.company}
+                          />
+                        </div>
+                      )}
                       {formData.membershipType === "student" && (
                         <div className="grid gap-4 sm:grid-cols-2">
-                          <div className="space-y-2 sm:col-span-2">
-                            <Label htmlFor="university">University *</Label>
-                            <Input
-                              id="university"
-                              value={formData.university}
-                              onChange={(e) =>
-                                setFormData({ ...formData, university: e.target.value })
-                              }
-                              className={errors.university ? "border-destructive" : ""}
-                            />
-                            {errors.university && (
-                              <p className="text-sm text-destructive">{errors.university}</p>
-                            )}
-                          </div>
                           <div className="space-y-2">
                             <Label htmlFor="programmeOfStudy">Programme of Study *</Label>
                             <Input

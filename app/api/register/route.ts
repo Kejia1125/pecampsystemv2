@@ -42,11 +42,11 @@ export async function POST(request: Request) {
     const gender = formData.get("gender")?.toString() ?? ""
     const occupation = formData.get("occupation")?.toString() ?? ""
     const membershipType = formData.get("membershipType")?.toString() ?? ""
-    const university = formData.get("university")?.toString() ?? ""
     const company =
-      membershipType === "student"
-        ? university
-        : (formData.get("company")?.toString() ?? "")
+      formData.get("company")?.toString() ||
+      (membershipType === "student"
+        ? (formData.get("university")?.toString() ?? "")
+        : "")
     const password = formData.get("password")?.toString() ?? ""
     const paymentRemarks = formData.get("paymentRemarks")?.toString()?.trim() ?? ""
     const proofFile = formData.get("proofOfPayment")
@@ -153,6 +153,7 @@ export async function POST(request: Request) {
       occupation: occupation.trim(),
       company: organisation.name,
       ...backgroundFields,
+      ...(typedMembershipType === "student" ? { university: organisation.name } : {}),
       membershipType: typedMembershipType,
       passwordHash,
       approvalStatus: "pending",

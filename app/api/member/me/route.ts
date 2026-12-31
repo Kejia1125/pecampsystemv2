@@ -211,7 +211,7 @@ export async function PATCH(request: Request) {
         !dateOfBirth?.trim() ||
         !gender?.trim() ||
         !occupation?.trim() ||
-        (member.membershipType !== "student" && !company?.trim())
+        !company?.trim()
       ) {
         return NextResponse.json(
           { error: "All profile fields are required" },
@@ -223,7 +223,6 @@ export async function PATCH(request: Request) {
       const hasExistingBackground =
         member.membershipType === "student"
           ? Boolean(
-              existingBackground.university ||
                 existingBackground.programmeOfStudy ||
                 existingBackground.fieldOfStudy
             )
@@ -279,22 +278,7 @@ export async function PATCH(request: Request) {
       }
 
       const previousCompany = member.company
-      const organisationName =
-        member.membershipType === "student"
-          ? member.university?.trim() || company?.trim() || ""
-          : company?.trim() || ""
-      if (!organisationName) {
-        return NextResponse.json(
-          {
-            error:
-              member.membershipType === "student"
-                ? "University is required"
-                : "Organisation is required",
-          },
-          { status: 400 }
-        )
-      }
-      const organisation = await resolveOrganisationName(organisationName)
+      const organisation = await resolveOrganisationName(company.trim())
       member.company = organisation.name
       if (member.membershipType === "student") {
         member.university = organisation.name

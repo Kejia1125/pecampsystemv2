@@ -23,7 +23,6 @@ export function readBackgroundFields(
   }
 
   return {
-    university: read("university"),
     programmeOfStudy: read("programmeOfStudy"),
     fieldOfStudy: read("fieldOfStudy"),
     academicQualifications: read("academicQualifications"),
@@ -37,7 +36,6 @@ export function getBackgroundFieldError(
   fields: MembershipBackgroundFields
 ) {
   if (isStudentMembership(membershipType)) {
-    if (!fields.university) return "University is required"
     if (!fields.programmeOfStudy) return "Programme of study is required"
     if (!fields.fieldOfStudy) return "Relevant field of study is required"
     return null
@@ -87,7 +85,6 @@ export function applyBackgroundFields(
   fields: MembershipBackgroundFields
 ) {
   if (isStudentMembership(membershipType)) {
-    target.university = fields.university ?? ""
     target.programmeOfStudy = fields.programmeOfStudy ?? ""
     target.fieldOfStudy = fields.fieldOfStudy ?? ""
     return

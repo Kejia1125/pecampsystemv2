@@ -210,23 +210,13 @@ export async function PATCH(
       application.occupation = occupation.trim()
     }
     if (company !== undefined) {
-      const nextType = membershipType ?? application.membershipType
-      const companyValue =
-        nextType === "student"
-          ? backgroundFields.university || company
-          : company
-      if (!companyValue.trim()) {
+      if (!company.trim()) {
         return NextResponse.json(
-          {
-            error:
-              nextType === "student"
-                ? "University is required"
-                : "Organisation is required",
-          },
+          { error: "Organisation is required" },
           { status: 400 }
         )
       }
-      const organisation = await resolveOrganisationName(companyValue)
+      const organisation = await resolveOrganisationName(company)
       if (organisation.needsReview) {
         await addApprovedOrganisation(organisation.name)
       }
@@ -279,7 +269,6 @@ export async function PATCH(
     }
 
     const backgroundKeys = [
-      "university",
       "programmeOfStudy",
       "fieldOfStudy",
       "academicQualifications",
@@ -302,13 +291,8 @@ export async function PATCH(
       )
     }
 
-    if (application.membershipType === "student" && application.university?.trim()) {
-      const organisation = await resolveOrganisationName(application.university)
-      if (organisation.needsReview) {
-        await addApprovedOrganisation(organisation.name)
-      }
-      application.company = organisation.name
-      application.university = organisation.name
+    if (application.membershipType === "student") {
+      application.university = application.company
     }
 
     await application.save()
