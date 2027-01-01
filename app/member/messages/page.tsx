@@ -17,6 +17,7 @@ import {
 } from "@/components/ui/dialog"
 import { Label } from "@/components/ui/label"
 import { RecipientPicker } from "@/components/recipient-picker"
+import { LoadingState } from "@/components/loading-state"
 import { MessageConversationPanel } from "@/components/message-conversation"
 import type { Message } from "@/lib/types"
 import {
@@ -232,9 +233,7 @@ function MemberMessagesPageContent() {
 
   if (isLoading || isProfileLoading) {
     return (
-      <div className="flex min-h-[40vh] items-center justify-center">
-        <div className="h-8 w-8 animate-spin rounded-full border-2 border-primary border-t-transparent" />
-      </div>
+      <LoadingState message="Loading messages..." />
     )
   }
 

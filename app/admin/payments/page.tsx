@@ -723,7 +723,7 @@ export default function PaymentMonitoringPage() {
                 {templateForm.treasurerSignatureUrl ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
-                    src={`${templateForm.treasurerSignatureUrl}?t=${templateForm.updatedAt ?? ""}`}
+                    src={`${templateForm.treasurerSignatureUrl}${templateForm.treasurerSignatureUrl.includes("?") ? "&" : "?"}t=${templateForm.updatedAt ?? ""}`}
                     alt="Treasurer signature"
                     className="h-16 rounded-md border bg-white object-contain p-2"
                   />
@@ -739,7 +739,7 @@ export default function PaymentMonitoringPage() {
                   >
                     {isUploadingSignature ? "Uploading..." : "Upload treasurer signature"}
                   </Button>
-                  {templateForm.treasurerSignatureUrl ? (
+                  {templateForm.treasurerSignaturePath ? (
                     <Button
                       type="button"
                       variant="outline"

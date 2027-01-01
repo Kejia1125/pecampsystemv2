@@ -7,6 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { CheckCircle, Clock, RefreshCw } from "lucide-react"
+import { LoadingState } from "@/components/loading-state"
 import { formatIsoDate } from "@/lib/date-format"
 
 type RenewalDetails = {
@@ -54,11 +55,7 @@ function RenewalConfirmationContent() {
   }, [renewalId])
 
   if (isLoading) {
-    return (
-      <div className="flex min-h-[40vh] items-center justify-center">
-        <div className="h-8 w-8 animate-spin rounded-full border-2 border-primary border-t-transparent" />
-      </div>
-    )
+    return <LoadingState message="Loading renewal confirmation..." />
   }
 
   if (error || !renewal) {
@@ -149,9 +146,7 @@ export default function RenewalConfirmationPage() {
   return (
     <Suspense
       fallback={
-        <div className="flex min-h-[40vh] items-center justify-center">
-          <div className="h-8 w-8 animate-spin rounded-full border-2 border-primary border-t-transparent" />
-        </div>
+        <LoadingState message="Loading renewal confirmation..." />
       }
     >
       <RenewalConfirmationContent />

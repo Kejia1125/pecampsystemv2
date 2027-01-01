@@ -1,4 +1,9 @@
-import type { SystemLogCategory, SystemLogLevel } from "@/lib/models/system-log"
+import { connectDB } from "@/lib/mongodb"
+import {
+  SystemLogModel,
+  type SystemLogCategory,
+  type SystemLogLevel,
+} from "@/lib/models/system-log"
 
 type LogInput = {
   level?: SystemLogLevel
@@ -33,11 +38,20 @@ export async function writeSystemLog(input: LogInput) {
   }
 
   if (entry.level === "error" || entry.category === "error") {
-    console.error("[SystemLog]", entry)
-    return
+    console.error("[Error log]", entry)
+  } else {
+    console.log("[Activity log]", entry)
   }
 
-  console.log("[SystemLog]", entry)
+  try {
+    await connectDB()
+    await SystemLogModel.create(entry)
+  } catch (error) {
+    console.error("[Error log]", {
+      action: "system_log_store_failed",
+      message: error instanceof Error ? error.message : String(error),
+    })
+  }
 }
 
 export async function logSystemActivity(

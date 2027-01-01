@@ -14,6 +14,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import { LoadingState } from "@/components/loading-state"
 import { SiteFooter, SiteHeader } from "@/components/site-chrome"
 import { CreditCard, Landmark, Smartphone, ShieldCheck } from "lucide-react"
 import { toast } from "sonner"
@@ -140,9 +141,7 @@ function CheckoutContent() {
 
   if (isLoading) {
     return (
-      <div className="flex min-h-[50vh] items-center justify-center">
-        <div className="h-8 w-8 animate-spin rounded-full border-2 border-primary border-t-transparent" />
-      </div>
+      <LoadingState message="Loading checkout..." className="min-h-[50vh]" />
     )
   }
 
@@ -333,9 +332,7 @@ export default function PaymentCheckoutPage() {
       <main className="flex flex-1 items-center justify-center bg-[#f8f9fa] p-4 py-10 dark:bg-muted/40">
         <Suspense
           fallback={
-            <div className="flex min-h-[50vh] items-center justify-center">
-              <div className="h-8 w-8 animate-spin rounded-full border-2 border-primary border-t-transparent" />
-            </div>
+            <LoadingState message="Loading checkout..." className="min-h-[50vh]" />
           }
         >
           <CheckoutContent />

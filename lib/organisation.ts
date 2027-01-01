@@ -5,6 +5,7 @@ import { AdminNotificationModel } from "@/lib/models/admin-notification"
 import { notifyAdminPendingOrganisationReview, trySendEmail } from "@/lib/email"
 
 let seedPromise: Promise<void> | null = null
+let organisationsReady = false
 
 export function normalizeOrganisationName(value: string) {
   return value.trim().replace(/\s+/g, " ")
@@ -15,10 +16,16 @@ export function organisationKey(value: string) {
 }
 
 export async function ensureOrganisations() {
+  if (organisationsReady) return
+
   if (!seedPromise) {
-    seedPromise = seedOrganisationsFromMembers().finally(() => {
-      seedPromise = null
-    })
+    seedPromise = seedOrganisationsFromMembers()
+      .then(() => {
+        organisationsReady = true
+      })
+      .finally(() => {
+        seedPromise = null
+      })
   }
   await seedPromise
 }

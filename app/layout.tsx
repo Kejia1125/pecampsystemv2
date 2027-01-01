@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next'
 import { Geist, Geist_Mono } from 'next/font/google'
 import { Analytics } from '@vercel/analytics/next'
 import { ThemeProvider } from '@/components/theme-provider'
+import { SystemLogConsole } from '@/components/system-log-console'
 import { Toaster } from '@/components/ui/sonner'
 import '@/styles/globals.css'
 
@@ -58,6 +59,7 @@ export default function RootLayout({
           enableSystem={false}
           disableTransitionOnChange
         >
+          <SystemLogConsole />
           {children}
           <Toaster richColors closeButton position="top-right" />
         </ThemeProvider>

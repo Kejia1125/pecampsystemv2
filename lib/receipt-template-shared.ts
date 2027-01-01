@@ -14,6 +14,8 @@ export type ReceiptTemplateData = {
   updatedAt?: string
 }
 
+export const DEFAULT_TREASURER_SIGNATURE_URL = "/pecamp-treasurer-signature.png"
+
 export function getDefaultReceiptTemplate(): ReceiptTemplateData {
   return {
     englishName: "Society of Information Retrieval and Knowledge Management Malaysia",
@@ -25,6 +27,7 @@ export function getDefaultReceiptTemplate(): ReceiptTemplateData {
     title: "RECEIPT",
     treasurerName: "PECAMP Treasurer",
     treasurerRole: "Treasurer, PECAMP",
+    treasurerSignatureUrl: DEFAULT_TREASURER_SIGNATURE_URL,
     note: "Payment made via bank online transfer",
   }
 }

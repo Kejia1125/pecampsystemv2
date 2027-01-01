@@ -32,6 +32,7 @@ import {
 } from "@/components/ui/select"
 import { StatusBadge } from "@/components/status-badge"
 import { OrganisationField } from "@/components/organisation-field"
+import { LoadingState } from "@/components/loading-state"
 import { useMemberProfile } from "@/components/member-profile-provider"
 import {
   formatMemberDate,
@@ -230,9 +231,7 @@ export default function MemberProfilePage() {
 
   if (isLoading) {
     return (
-      <div className="flex min-h-[40vh] items-center justify-center">
-        <div className="h-8 w-8 animate-spin rounded-full border-2 border-primary border-t-transparent" />
-      </div>
+      <LoadingState message="Loading profile..." />
     )
   }
 

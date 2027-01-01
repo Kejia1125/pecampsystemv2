@@ -16,6 +16,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Progress } from "@/components/ui/progress"
 import { Calendar, Clock, MapPin, Users, CalendarDays, CheckCircle2, Mic, HandHeart, Plus, FileText, Send, LayoutGrid, Eye } from "lucide-react"
+import { LoadingState } from "@/components/loading-state"
 import { SearchBar } from "@/components/search-bar"
 import { matchesSearchQuery } from "@/lib/member-search"
 import {
@@ -660,9 +661,7 @@ export default function MemberEventsPage() {
 
   if (isLoading) {
     return (
-      <div className="flex min-h-[40vh] items-center justify-center">
-        <div className="h-8 w-8 animate-spin rounded-full border-2 border-primary border-t-transparent" />
-      </div>
+      <LoadingState message="Loading events..." />
     )
   }
 

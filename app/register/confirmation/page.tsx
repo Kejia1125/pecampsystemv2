@@ -6,6 +6,7 @@ import { useSearchParams } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { CheckCircle, Clock, Home } from "lucide-react"
+import { LoadingState } from "@/components/loading-state"
 
 type ApplicationDetails = {
   applicationId: string
@@ -47,9 +48,7 @@ function ConfirmationContent() {
 
   if (isLoading) {
     return (
-      <div className="flex min-h-[50vh] items-center justify-center">
-        <div className="h-8 w-8 animate-spin rounded-full border-2 border-primary border-t-transparent" />
-      </div>
+      <LoadingState message="Loading confirmation..." className="min-h-[50vh]" />
     )
   }
 
@@ -133,9 +132,7 @@ export default function RegisterConfirmationPage() {
       <main className="flex min-h-screen items-center justify-center p-4 py-12">
         <Suspense
           fallback={
-            <div className="flex min-h-[50vh] items-center justify-center">
-              <div className="h-8 w-8 animate-spin rounded-full border-2 border-primary border-t-transparent" />
-            </div>
+            <LoadingState message="Loading confirmation..." className="min-h-[50vh]" />
           }
         >
           <ConfirmationContent />

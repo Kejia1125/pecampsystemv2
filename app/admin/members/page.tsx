@@ -307,11 +307,13 @@ function AdminMembersPageContent() {
 
   const loadMembers = React.useCallback(async () => {
     try {
-      const res = await fetch("/api/admin/applications")
+      const [res, paymentsRes] = await Promise.all([
+        fetch("/api/admin/applications"),
+        fetch("/api/admin/payments"),
+      ])
       const data = await res.json()
       if (!res.ok) throw new Error(data.error ?? "Failed to load members")
       setMembers(data)
-      const paymentsRes = await fetch("/api/admin/payments")
       const paymentsData = await paymentsRes.json()
       if (paymentsRes.ok && Array.isArray(paymentsData)) {
         setPendingRenewals(

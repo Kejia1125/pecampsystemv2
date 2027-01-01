@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
+import { LoadingState } from "@/components/loading-state"
 import { useMemberProfile } from "@/components/member-profile-provider"
 import { getMembershipFee } from "@/lib/membership-config"
 import { BANK_PAYMENT_INFO } from "@/lib/payment-config"
@@ -108,9 +109,7 @@ export default function RenewMembershipPage() {
 
   if (isLoading) {
     return (
-      <div className="flex min-h-[40vh] items-center justify-center">
-        <div className="h-8 w-8 animate-spin rounded-full border-2 border-primary border-t-transparent" />
-      </div>
+      <LoadingState message="Loading renewal..." />
     )
   }
 

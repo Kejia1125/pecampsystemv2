@@ -6,6 +6,7 @@ import { useParams } from "next/navigation"
 import { CheckCircle2, HandHeart, Mic } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { LoadingState } from "@/components/loading-state"
 import { EventDetailsSection, EventDetailsView } from "@/components/event-details-view"
 import { MemberEventRecruitmentActions } from "@/components/member-event-recruitment-actions"
 import { useMemberProfile } from "@/components/member-profile-provider"
@@ -102,9 +103,7 @@ export default function MemberEventDetailsPage() {
 
   if (isLoading) {
     return (
-      <div className="flex min-h-[40vh] items-center justify-center">
-        <div className="h-8 w-8 animate-spin rounded-full border-2 border-primary border-t-transparent" />
-      </div>
+      <LoadingState message="Loading event..." />
     )
   }
 

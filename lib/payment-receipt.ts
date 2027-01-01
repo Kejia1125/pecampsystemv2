@@ -1,5 +1,6 @@
 import type { MemberPaymentRecord, MemberProfile } from "@/lib/member-profile"
 import {
+  DEFAULT_TREASURER_SIGNATURE_URL,
   buildOfficialReceiptNumber,
   getDefaultReceiptTemplate,
   type ReceiptTemplateData,
@@ -131,13 +132,34 @@ function drawWrapped(
   return lines.length * lineHeight
 }
 
-function loadImage(src: string) {
+function loadHtmlImage(src: string) {
   return new Promise<HTMLImageElement>((resolve, reject) => {
     const image = new Image()
     image.onload = () => resolve(image)
     image.onerror = () => reject(new Error(`Failed to load ${src}`))
     image.src = src
   })
+}
+
+async function loadImage(src: string) {
+  if (src.startsWith("/api/")) {
+    const response = await fetch(src, {
+      credentials: "include",
+      cache: "no-store",
+    })
+    if (!response.ok) {
+      throw new Error(`Failed to load ${src}`)
+    }
+    const blob = await response.blob()
+    const objectUrl = URL.createObjectURL(blob)
+    try {
+      return await loadHtmlImage(objectUrl)
+    } finally {
+      URL.revokeObjectURL(objectUrl)
+    }
+  }
+
+  return loadHtmlImage(src)
 }
 
 function drawContainedImage(
@@ -331,32 +353,39 @@ async function renderPaymentReceiptCanvas(
   context.lineTo(pt(565.7), pt(566.2))
   context.stroke()
 
+  const paidBoxY = pt(566.1)
+  const paidBoxH = pt(28.2)
+  const rmBoxX = pt(499.7)
+  const rmBoxW = pt(28)
+  const amountBoxX = pt(529.5)
+  const amountBoxW = pt(36.2)
+
   context.fillStyle = "#111111"
   context.font = `700 ${pt(10.3)}px Arial, sans-serif`
-  context.textAlign = "left"
-  context.fillText("Balance Paid", pt(437.4), pt(582))
+  context.textAlign = "right"
+  context.fillText("Balance Paid", rmBoxX - pt(8), pt(584.5))
   context.fillStyle = RECEIPT_GREEN
-  context.fillRect(pt(499.7), pt(566.1), pt(28), pt(28.2))
-  context.fillRect(pt(529.5), pt(566.1), pt(36.2), pt(28.2))
+  context.fillRect(rmBoxX, paidBoxY, rmBoxW, paidBoxH)
+  context.fillRect(amountBoxX, paidBoxY, amountBoxW, paidBoxH)
   context.fillStyle = "#111111"
   context.font = `700 ${pt(10.3)}px Arial, sans-serif`
   context.textAlign = "center"
-  context.fillText("RM", pt(513.7), pt(584.5))
-  context.fillText(paidAmount, pt(547.6), pt(584.5))
+  context.fillText("RM", rmBoxX + rmBoxW / 2, pt(584.5))
+  context.fillText(paidAmount, amountBoxX + amountBoxW / 2, pt(584.5))
   context.strokeStyle = "#111111"
   context.beginPath()
-  context.moveTo(pt(499.7), pt(594.3))
+  context.moveTo(rmBoxX, pt(594.3))
   context.lineTo(pt(565.7), pt(594.3))
   context.stroke()
   context.textAlign = "left"
 
-  if (template.treasurerSignatureUrl) {
-    try {
-      const signature = await loadImage(template.treasurerSignatureUrl)
-      drawContainedImage(context, signature, pt(180.4), pt(598), pt(175), pt(36))
-    } catch {
-      // Leave the signature line blank when no treasurer signature is available.
-    }
+  try {
+    const signature = await loadImage(
+      template.treasurerSignatureUrl || DEFAULT_TREASURER_SIGNATURE_URL
+    )
+    drawContainedImage(context, signature, pt(180.4), pt(592), pt(175), pt(42))
+  } catch {
+    // Keep the treasurer name even if the signature image cannot be loaded.
   }
 
   context.strokeStyle = "#111111"

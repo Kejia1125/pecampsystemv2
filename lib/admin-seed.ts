@@ -6,7 +6,26 @@ export function getSuperAdminEmail() {
   return (process.env.SUPER_ADMIN_EMAIL ?? "jirkm@pecamp.org").trim().toLowerCase()
 }
 
+let adminAccountsReady = false
+let adminAccountsPromise: Promise<void> | null = null
+
 export async function ensureAdminAccounts() {
+  if (adminAccountsReady) return
+
+  if (!adminAccountsPromise) {
+    adminAccountsPromise = seedAdminAccounts()
+      .then(() => {
+        adminAccountsReady = true
+      })
+      .finally(() => {
+        adminAccountsPromise = null
+      })
+  }
+
+  await adminAccountsPromise
+}
+
+async function seedAdminAccounts() {
   await connectDB()
 
   const superEmail = getSuperAdminEmail()

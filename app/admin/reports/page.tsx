@@ -31,7 +31,6 @@ import {
   FileSpreadsheet,
   File,
   Clock,
-  RefreshCw,
 } from "lucide-react"
 import { toast } from "sonner"
 import {
@@ -485,7 +484,6 @@ export default function AdminReportsPage() {
                   >
                     {isGenerating ? (
                       <>
-                        <RefreshCw className="mr-2 h-4 w-4 animate-spin" />
                         Generating...
                       </>
                     ) : (

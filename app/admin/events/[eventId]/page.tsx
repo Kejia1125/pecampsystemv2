@@ -28,6 +28,7 @@ import {
 import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
 import { ConfirmDialog } from "@/components/confirm-dialog"
+import { LoadingState } from "@/components/loading-state"
 import { EventDetailsSection, EventDetailsView } from "@/components/event-details-view"
 import {
   EventParticipationTable,
@@ -250,9 +251,7 @@ export default function AdminEventDetailsPage() {
 
   if (isLoading) {
     return (
-      <div className="flex min-h-[40vh] items-center justify-center">
-        <div className="h-8 w-8 animate-spin rounded-full border-2 border-primary border-t-transparent" />
-      </div>
+      <LoadingState message="Loading event..." />
     )
   }
 

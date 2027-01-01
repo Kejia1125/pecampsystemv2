@@ -23,7 +23,6 @@ import {
   Clock,
   Bell,
   User,
-  CreditCard,
   CheckCircle,
   RefreshCw,
   MessageSquare,
@@ -32,12 +31,10 @@ import {
   HandHeart,
   ThumbsUp,
   Award,
-  Megaphone,
-  LayoutGrid,
   Activity,
-  Shield,
   type LucideIcon,
 } from "lucide-react"
+import { LoadingState } from "@/components/loading-state"
 import { isAnnouncementHighlighted } from "@/lib/announcement-display"
 import type { ForumPost, Announcement } from "@/lib/types"
 import type { RegistrationMembershipType } from "@/lib/membership-config"
@@ -148,38 +145,6 @@ function EngagementMetric({
   )
 }
 
-function MemberQuickAction({
-  href,
-  title,
-  description,
-  icon: Icon,
-  iconClassName,
-}: {
-  href: string
-  title: string
-  description: string
-  icon: LucideIcon
-  iconClassName: string
-}) {
-  return (
-    <Link
-      href={href}
-      className={cn(
-        "group flex h-full items-start gap-3 rounded-xl border border-border bg-card p-4 transition-colors hover:border-primary/30 hover:bg-muted/40"
-      )}
-    >
-      <div className={cn("rounded-lg p-2.5", iconClassName)}>
-        <Icon className="h-5 w-5" />
-      </div>
-      <div className="min-w-0 flex-1">
-        <p className="font-medium leading-snug">{title}</p>
-        <p className="mt-1 text-sm text-muted-foreground">{description}</p>
-      </div>
-      <ArrowRight className="mt-1 h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
-    </Link>
-  )
-}
-
 export default function MemberDashboard() {
   const { profile, isLoading, error } = useMemberProfile()
   const [registeredEventCount, setRegisteredEventCount] = useState(0)
@@ -286,11 +251,7 @@ export default function MemberDashboard() {
   const mixTotal = engagementMix.reduce((sum, item) => sum + item.value, 0)
 
   if (isLoading) {
-    return (
-      <div className="flex min-h-[40vh] items-center justify-center">
-        <div className="h-8 w-8 animate-spin rounded-full border-2 border-primary border-t-transparent" />
-      </div>
-    )
+    return <LoadingState message="Loading dashboard..." />
   }
 
   if (error || !profile) {
@@ -554,92 +515,6 @@ export default function MemberDashboard() {
                 })}
               </div>
             )}
-          </div>
-        </CardContent>
-      </Card>
-
-      <Card className="overflow-hidden border-sky-100 dark:border-sky-900/60">
-        <CardHeader className="space-y-1 bg-gradient-to-r from-sky-50 via-emerald-50 to-amber-50 dark:from-sky-950/50 dark:via-emerald-950/40 dark:to-amber-950/30">
-          <CardTitle className="flex items-center gap-2">
-            <LayoutGrid className="h-5 w-5" />
-            Quick Actions
-          </CardTitle>
-          <p className="text-sm text-muted-foreground">
-            Jump to your membership, payments, events, and communication.
-          </p>
-        </CardHeader>
-        <CardContent className="pt-6">
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            <MemberQuickAction
-              href="/member/certificates"
-              title="View certificate"
-              description="Open and download your membership certificate."
-              icon={Award}
-              iconClassName="bg-emerald-500/10 text-emerald-600"
-            />
-            <MemberQuickAction
-              href="/member/payment"
-              title="Payment records"
-              description="Check membership fees and download receipts."
-              icon={CreditCard}
-              iconClassName="bg-amber-500/10 text-amber-600"
-            />
-            <MemberQuickAction
-              href="/member/events"
-              title="Browse events"
-              description={
-                profile.hasFullAccess
-                  ? "Register for upcoming PECAMP events."
-                  : "View the event list. Register and apply after you renew."
-              }
-              icon={Calendar}
-              iconClassName="bg-blue-500/10 text-blue-600"
-            />
-            <MemberQuickAction
-              href="/member/messages"
-              title="Messages"
-              description={
-                profile.hasFullAccess
-                  ? "Read and send messages in the member portal."
-                  : "Read your previous messages."
-              }
-              icon={MessageSquare}
-              iconClassName="bg-violet-500/10 text-violet-600"
-            />
-            <MemberQuickAction
-              href="/member/forums"
-              title="Forums"
-              description={
-                profile.hasFullAccess
-                  ? "Join discussions with other members."
-                  : "Read past member discussions."
-              }
-              icon={MessageSquare}
-              iconClassName="bg-sky-500/10 text-sky-600"
-            />
-            <MemberQuickAction
-              href="/member/announcements"
-              title="Announcements"
-              description="Read the latest PECAMP notices."
-              icon={Megaphone}
-              iconClassName="bg-orange-500/10 text-orange-600"
-            />
-            {!profile.isLifetime ? (
-              <MemberQuickAction
-                href="/member/renew"
-                title="Renew membership"
-                description="Extend your annual membership."
-                icon={RefreshCw}
-                iconClassName="bg-emerald-500/10 text-emerald-600"
-              />
-            ) : null}
-            <MemberQuickAction
-              href="/member/profile"
-              title="Profile"
-              description="Update your member details and password."
-              icon={User}
-              iconClassName="bg-slate-500/10 text-slate-600"
-            />
           </div>
         </CardContent>
       </Card>

@@ -13,6 +13,7 @@ const MEMBER_ID_PREFIX: Record<RegistrationMembershipType, string> = {
 const MEMBER_ID_START = 300
 
 let backfillPromise: Promise<void> | null = null
+let memberIdsReady = false
 
 export function normalizeMemberId(value: string) {
   return value.trim().toUpperCase()
@@ -68,13 +69,19 @@ export async function generateMemberId(type: RegistrationMembershipType) {
 }
 
 export async function ensureMemberIds() {
+  if (memberIdsReady) return
+
   if (!backfillPromise) {
-    backfillPromise = backfillMissingMemberIds().finally(() => {
-      backfillPromise = null
-    })
+    backfillPromise = backfillMissingMemberIds()
+      .then(() => syncCertificateIds())
+      .then(() => {
+        memberIdsReady = true
+      })
+      .finally(() => {
+        backfillPromise = null
+      })
   }
   await backfillPromise
-  await syncCertificateIds()
 }
 
 async function syncCertificateIds() {

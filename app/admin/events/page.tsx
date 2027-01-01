@@ -6,6 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
+import { LoadingState } from "@/components/loading-state"
 import { StatusBadge } from "@/components/status-badge"
 import { ConfirmDialog } from "@/components/confirm-dialog"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
@@ -580,9 +581,7 @@ export default function AdminEventsPage() {
   return (
     <div className="space-y-6">
       {isLoading ? (
-        <div className="flex min-h-[40vh] items-center justify-center">
-          <div className="h-8 w-8 animate-spin rounded-full border-2 border-primary border-t-transparent" />
-        </div>
+        <LoadingState message="Loading events..." />
       ) : (
         <>
       {/* Page Header */}

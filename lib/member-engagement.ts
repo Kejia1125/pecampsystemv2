@@ -29,16 +29,35 @@ function sameIc(left?: string | null, right?: string | null) {
   return normalizeIcPassport(left) === normalizeIcPassport(right)
 }
 
+function icMatch(icPassport?: string) {
+  if (!icPassport) return undefined
+  const normalized = normalizeIcPassport(icPassport)
+  return { $in: [...new Set([icPassport, normalized].filter(Boolean))] }
+}
+
 export async function buildMemberEngagementRecords(icPassport?: string) {
+  const icFilter = icMatch(icPassport)
   const [allMembers, eventApplications, registrations, events, threads, replies, messages] =
     await Promise.all([
-      MembershipApplicationModel.find({ approvalStatus: "approved" }).lean(),
-      EventApplicationModel.find().lean(),
-      EventRegistrationModel.find().lean(),
+      MembershipApplicationModel.find({
+        approvalStatus: "approved",
+        ...(icFilter ? { icPassport: icFilter } : {}),
+      }).lean(),
+      EventApplicationModel.find(
+        icFilter ? { applicantIcPassport: icFilter } : {}
+      ).lean(),
+      EventRegistrationModel.find(icFilter ? { icPassport: icFilter } : {}).lean(),
       EventModel.find().lean(),
-      ForumThreadModel.find().lean(),
-      ForumReplyModel.find().lean(),
-      MessageModel.find({ fromRole: "member" }).lean(),
+      ForumThreadModel.find(
+        icFilter ? { authorIcPassport: icFilter } : {}
+      ).lean(),
+      ForumReplyModel.find(
+        icFilter ? { authorIcPassport: icFilter } : {}
+      ).lean(),
+      MessageModel.find({
+        fromRole: "member",
+        ...(icFilter ? { fromId: icFilter } : {}),
+      }).lean(),
     ])
 
   const members = icPassport

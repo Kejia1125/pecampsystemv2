@@ -14,6 +14,7 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { LoadingState } from "@/components/loading-state"
 import { PortalPageHeader } from "@/components/portal-page-header"
 import { PortalStatCard } from "@/components/portal-stat-card"
 import { StatusBadge } from "@/components/status-badge"
@@ -217,9 +218,7 @@ export default function MemberPaymentPage() {
 
   if (isLoading) {
     return (
-      <div className="flex min-h-[40vh] items-center justify-center">
-        <div className="h-8 w-8 animate-spin rounded-full border-2 border-primary border-t-transparent" />
-      </div>
+      <LoadingState message="Loading payments..." />
     )
   }
 

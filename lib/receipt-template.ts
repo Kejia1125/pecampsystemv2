@@ -1,5 +1,6 @@
 import { ReceiptTemplateModel } from "@/lib/models/receipt-template"
 import {
+  DEFAULT_TREASURER_SIGNATURE_URL,
   getDefaultReceiptTemplate,
   type ReceiptTemplateData,
 } from "@/lib/receipt-template-shared"
@@ -24,7 +25,9 @@ export async function getReceiptTemplate(): Promise<ReceiptTemplateData> {
     treasurerName: doc.treasurerName || defaults.treasurerName,
     treasurerRole: doc.treasurerRole || defaults.treasurerRole,
     treasurerSignaturePath: doc.treasurerSignaturePath,
-    treasurerSignatureUrl: doc.treasurerSignaturePath ? "/api/receipts/signature" : null,
+    treasurerSignatureUrl: doc.treasurerSignaturePath
+      ? `/api/receipts/signature?v=${doc.updatedAt ? new Date(doc.updatedAt).getTime() : Date.now()}`
+      : DEFAULT_TREASURER_SIGNATURE_URL,
     note: doc.note || defaults.note,
     updatedAt: doc.updatedAt ? new Date(doc.updatedAt).toISOString() : undefined,
   }
