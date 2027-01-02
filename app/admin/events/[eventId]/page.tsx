@@ -3,7 +3,7 @@
 import * as React from "react"
 import Link from "next/link"
 import { useParams } from "next/navigation"
-import { Edit, HandHeart, Mic, Trash2 } from "lucide-react"
+import { CheckCircle, Edit, HandHeart, Mic, Trash2, XCircle } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -34,9 +34,34 @@ import {
   EventParticipationTable,
   type EventParticipationRecord,
 } from "@/components/admin-event-participation"
-import { toTimeInputValue } from "@/lib/event-utils"
+import { getEventApplicationTypeLabel, toTimeInputValue } from "@/lib/event-utils"
 import type { Event, EventType } from "@/lib/types"
 import { toast } from "sonner"
+
+type EventRoleApplication = {
+  id: string
+  eventId?: string
+  type: string
+  status: string
+  applicantName: string
+  applicantEmail: string
+  applicantPhone?: string
+  rejectionReason?: string
+  details?: string
+  speakerTopic?: string
+  speakerBio?: string
+  speakerExperience?: string
+  volunteerRole?: string
+  volunteerAvailability?: string
+  volunteerSkills?: string
+}
+
+function isReviewableRoleApplication(application: EventRoleApplication) {
+  return (
+    (application.type === "speaker" || application.type === "volunteer") &&
+    application.status === "pending"
+  )
+}
 
 type EventFormState = {
   title: string
@@ -84,19 +109,7 @@ export default function AdminEventDetailsPage() {
   const eventId = params.eventId
   const [event, setEvent] = React.useState<Event | null>(null)
   const [participation, setParticipation] = React.useState<EventParticipationRecord[]>([])
-  const [applications, setApplications] = React.useState<
-    {
-      id: string
-      eventId?: string
-      type: string
-      status: string
-      applicantName: string
-      applicantEmail: string
-      applicantPhone?: string
-      rejectionReason?: string
-      details?: string
-    }[]
-  >([])
+  const [applications, setApplications] = React.useState<EventRoleApplication[]>([])
   const [searchQuery, setSearchQuery] = React.useState("")
   const [roleFilter, setRoleFilter] = React.useState<"all" | EventParticipationRecord["role"]>("all")
   const [isLoading, setIsLoading] = React.useState(true)
@@ -106,6 +119,14 @@ export default function AdminEventDetailsPage() {
   const [isUpdating, setIsUpdating] = React.useState(false)
   const [cancelOpen, setCancelOpen] = React.useState(false)
   const [isCancelling, setIsCancelling] = React.useState(false)
+  const [rejectDialogOpen, setRejectDialogOpen] = React.useState(false)
+  const [rejectingApplication, setRejectingApplication] =
+    React.useState<EventRoleApplication | null>(null)
+  const [rejectionReason, setRejectionReason] = React.useState("")
+  const [isRejecting, setIsRejecting] = React.useState(false)
+  const [reviewingApplicationId, setReviewingApplicationId] = React.useState<string | null>(
+    null
+  )
 
   const loadEvent = React.useCallback(async () => {
     try {
@@ -129,7 +150,9 @@ export default function AdminEventDetailsPage() {
       setApplications(
         applicationsRes.ok && Array.isArray(applicationsData)
           ? applicationsData.filter(
-              (application: { eventId?: string }) => application.eventId === eventId
+              (application: EventRoleApplication) =>
+                application.eventId === eventId &&
+                (application.type === "speaker" || application.type === "volunteer")
             )
           : []
       )
@@ -222,6 +245,86 @@ export default function AdminEventDetailsPage() {
     } catch (err) {
       setEvent(previous)
       toast.error(err instanceof Error ? err.message : "Failed to update event")
+    }
+  }
+
+  const handleApproveApplication = async (applicationId: string) => {
+    const previousApplications = applications
+    setApplications((current) =>
+      current.map((application) =>
+        application.id === applicationId
+          ? { ...application, status: "approved" }
+          : application
+      )
+    )
+    setReviewingApplicationId(applicationId)
+    try {
+      const res = await fetch(`/api/admin/events/applications/${applicationId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ status: "approved" }),
+      })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error ?? "Failed to approve application")
+      await loadEvent()
+      toast.success("Application approved successfully!")
+    } catch (err) {
+      setApplications(previousApplications)
+      toast.error(err instanceof Error ? err.message : "Failed to approve application")
+    } finally {
+      setReviewingApplicationId(null)
+    }
+  }
+
+  const openRejectDialog = (application: EventRoleApplication) => {
+    setRejectingApplication(application)
+    setRejectionReason("")
+    setRejectDialogOpen(true)
+  }
+
+  const handleRejectApplication = async () => {
+    if (!rejectingApplication) return
+    if (!rejectionReason.trim()) {
+      toast.error("A rejection reason is required")
+      return
+    }
+
+    const applicationId = rejectingApplication.id
+    const reason = rejectionReason.trim()
+    const previousApplications = applications
+    setApplications((current) =>
+      current.map((application) =>
+        application.id === applicationId
+          ? { ...application, status: "rejected", rejectionReason: reason }
+          : application
+      )
+    )
+    setRejectDialogOpen(false)
+    setRejectingApplication(null)
+    setRejectionReason("")
+    setIsRejecting(true)
+    setReviewingApplicationId(applicationId)
+    try {
+      const res = await fetch(`/api/admin/events/applications/${applicationId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({
+          status: "rejected",
+          rejectionReason: reason,
+        }),
+      })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error ?? "Failed to reject application")
+      await loadEvent()
+      toast.success("Application rejected and email sent")
+    } catch (err) {
+      setApplications(previousApplications)
+      toast.error(err instanceof Error ? err.message : "Failed to reject application")
+    } finally {
+      setIsRejecting(false)
+      setReviewingApplicationId(null)
     }
   }
 
@@ -344,26 +447,62 @@ export default function AdminEventDetailsPage() {
       </EventDetailsView>
 
       {applications.length > 0 ? (
-        <EventDetailsSection title="Applications">
+        <EventDetailsSection title="Speaker and volunteer applications">
           <div className="space-y-3">
             {applications.map((application) => (
               <div key={application.id} className="rounded-xl border p-4">
-                <p className="font-medium capitalize">
-                  {application.applicantName} · {application.type.replaceAll("_", " ")}
-                </p>
-                <p className="text-sm text-muted-foreground">
-                  {application.applicantEmail}
-                  {application.applicantPhone ? ` · ${application.applicantPhone}` : ""}
-                </p>
-                {application.details ? (
-                  <p className="mt-1 text-sm text-muted-foreground">{application.details}</p>
-                ) : null}
-                <p className="mt-1 text-sm capitalize">{application.status}</p>
-                {application.status === "rejected" && application.rejectionReason ? (
-                  <p className="mt-2 text-sm text-red-600">
-                    Remarks: {application.rejectionReason}
-                  </p>
-                ) : null}
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                  <div>
+                    <p className="font-medium">
+                      {application.applicantName} ·{" "}
+                      {getEventApplicationTypeLabel(application.type)}
+                    </p>
+                    <p className="text-sm text-muted-foreground">
+                      {application.applicantEmail}
+                      {application.applicantPhone ? ` · ${application.applicantPhone}` : ""}
+                    </p>
+                    {application.type === "speaker" ? (
+                      <p className="mt-1 text-sm text-muted-foreground">
+                        Topic: {application.speakerTopic || application.details || "—"}
+                      </p>
+                    ) : (
+                      <p className="mt-1 text-sm text-muted-foreground">
+                        Role: {application.volunteerRole || application.details || "—"}
+                      </p>
+                    )}
+                    <p className="mt-1 text-sm capitalize">{application.status}</p>
+                    {application.status === "rejected" && application.rejectionReason ? (
+                      <p className="mt-2 text-sm text-red-600">
+                        Remarks: {application.rejectionReason}
+                      </p>
+                    ) : null}
+                  </div>
+                  {isReviewableRoleApplication(application) ? (
+                    <div className="flex flex-wrap gap-2">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="border-red-500/50 text-red-600 hover:bg-red-500/10"
+                        disabled={reviewingApplicationId === application.id}
+                        onClick={() => openRejectDialog(application)}
+                      >
+                        <XCircle className="mr-2 h-4 w-4" />
+                        Reject
+                      </Button>
+                      <Button
+                        size="sm"
+                        className="bg-green-600 hover:bg-green-700"
+                        disabled={reviewingApplicationId === application.id}
+                        onClick={() => void handleApproveApplication(application.id)}
+                      >
+                        <CheckCircle className="mr-2 h-4 w-4" />
+                        {reviewingApplicationId === application.id
+                          ? "Approving..."
+                          : "Approve"}
+                      </Button>
+                    </div>
+                  ) : null}
+                </div>
               </div>
             ))}
           </div>
@@ -506,6 +645,52 @@ export default function AdminEventDetailsPage() {
             </DialogClose>
             <Button onClick={() => void handleUpdateEvent()} disabled={isUpdating || !isEventFormComplete(editForm)}>
               {isUpdating ? "Saving..." : "Save Changes"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={rejectDialogOpen} onOpenChange={setRejectDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>
+              Reject{" "}
+              {rejectingApplication
+                ? getEventApplicationTypeLabel(rejectingApplication.type)
+                : "Application"}
+            </DialogTitle>
+            <DialogDescription>
+              {`Provide a reason for rejecting this ${
+                rejectingApplication
+                  ? getEventApplicationTypeLabel(rejectingApplication.type).toLowerCase()
+                  : "application"
+              }. The applicant will receive an automated email with this reason.`}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2">
+            <Label htmlFor="event-details-rejection-reason">
+              Rejection Reason <span className="text-destructive">*</span>
+            </Label>
+            <Textarea
+              id="event-details-rejection-reason"
+              value={rejectionReason}
+              onChange={(e) => setRejectionReason(e.target.value)}
+              placeholder="Explain why the application is being rejected..."
+              rows={4}
+            />
+          </div>
+          <DialogFooter>
+            <DialogClose asChild>
+              <Button variant="outline" type="button">
+                Cancel
+              </Button>
+            </DialogClose>
+            <Button
+              variant="destructive"
+              onClick={() => void handleRejectApplication()}
+              disabled={isRejecting}
+            >
+              {isRejecting ? "Rejecting..." : "Reject Application"}
             </Button>
           </DialogFooter>
         </DialogContent>

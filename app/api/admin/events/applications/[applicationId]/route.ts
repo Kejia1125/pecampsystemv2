@@ -47,6 +47,16 @@ export async function PATCH(request: Request, context: RouteContext) {
       )
     }
 
+    if (
+      (application.type === "speaker" || application.type === "volunteer") &&
+      !application.eventId
+    ) {
+      return NextResponse.json(
+        { error: "This application is not linked to an event" },
+        { status: 400 }
+      )
+    }
+
     application.status = status
     if (status === "rejected") {
       application.rejectionReason = rejectionReason!.trim()
@@ -96,20 +106,50 @@ export async function PATCH(request: Request, context: RouteContext) {
       }
     }
 
-    if (status === "approved" && application.type === "speaker" && application.eventId) {
+    let addedSpeakerId: string | null = null
+    if (
+      status === "approved" &&
+      (application.type === "speaker" || application.type === "volunteer")
+    ) {
       const event = await EventModel.findOne({ eventId: application.eventId })
-      if (event) {
-        event.speakers.push({
-          speakerId: generateSpeakerId(),
-          name: application.applicantName,
-          title: application.speakerTopic ?? "Speaker",
-          bio: application.speakerBio ?? application.speakerExperience ?? "",
-        })
-        await event.save()
+      if (!event) {
+        return NextResponse.json({ error: "Event not found" }, { status: 404 })
+      }
+
+      if (application.type === "speaker") {
+        const speakerTitle = application.speakerTopic ?? "Speaker"
+        const alreadyListed = event.speakers.some(
+          (speaker) =>
+            speaker.name === application.applicantName &&
+            speaker.title === speakerTitle
+        )
+        if (!alreadyListed) {
+          addedSpeakerId = generateSpeakerId()
+          event.speakers.push({
+            speakerId: addedSpeakerId,
+            name: application.applicantName,
+            title: speakerTitle,
+            bio: application.speakerBio ?? application.speakerExperience ?? "",
+          })
+          await event.save()
+        }
       }
     }
 
-    await application.save()
+    try {
+      await application.save()
+    } catch (error) {
+      if (addedSpeakerId && application.eventId) {
+        const event = await EventModel.findOne({ eventId: application.eventId })
+        if (event) {
+          event.speakers = event.speakers.filter(
+            (speaker) => speaker.speakerId !== addedSpeakerId
+          )
+          await event.save()
+        }
+      }
+      throw error
+    }
 
     const statusLabel = status === "approved" ? "approved" : "rejected"
     const typeLabel =
