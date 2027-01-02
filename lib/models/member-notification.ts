@@ -12,6 +12,7 @@ export type MemberNotificationType =
   | "new_message"
   | "certificate_issued"
   | "announcement"
+  | "event_update"
   | "general"
 
 export interface MemberNotificationDocument {
@@ -43,6 +44,7 @@ const memberNotificationSchema = new Schema<MemberNotificationDocument>(
         "new_message",
         "certificate_issued",
         "announcement",
+        "event_update",
         "general",
       ],
       required: true,

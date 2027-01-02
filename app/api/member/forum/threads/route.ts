@@ -38,7 +38,11 @@ export async function GET() {
     const repliesByThread = new Map<string, ReturnType<typeof serializeForumReply>[]>()
     for (const reply of replies) {
       const list = repliesByThread.get(reply.threadId) ?? []
-      list.push(serializeForumReply(reply))
+      const parent = replies.find((item) => item.replyId === reply.parentReplyId)
+      list.push({
+        ...serializeForumReply(reply),
+        parentAuthorName: parent?.authorName,
+      })
       repliesByThread.set(reply.threadId, list)
     }
 
@@ -106,11 +110,13 @@ export async function POST(request: Request) {
       { $inc: { postCount: 1 } }
     )
 
-    await createAdminForumPostNotification({
-      threadId: thread.threadId,
-      memberName: member.fullName,
-      title: thread.title,
-    })
+    after(() =>
+      createAdminForumPostNotification({
+        threadId: thread.threadId,
+        memberName: member.fullName,
+        title: thread.title,
+      })
+    )
 
     return NextResponse.json(serializeForumThread(thread, []), { status: 201 })
   } catch (error) {

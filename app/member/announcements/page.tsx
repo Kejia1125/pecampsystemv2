@@ -38,13 +38,15 @@ import {
 } from "lucide-react"
 import type { Announcement, AnnouncementPriority } from "@/lib/types"
 import {
-  compareAnnouncementsForDisplay,
+  compareAnnouncementsByTimeSort,
   isAnnouncementHighlighted,
+  type AnnouncementTimeSort,
 } from "@/lib/announcement-display"
 import { toast } from "sonner"
 import { PortalPageHeader } from "@/components/portal-page-header"
 import { PortalStatCard } from "@/components/portal-stat-card"
 import { LIVE_UPDATE_INTERVAL_MS } from "@/lib/session-timeout"
+import { HighlightText } from "@/components/highlight-text"
 
 const priorityColors: Record<AnnouncementPriority, string> = {
   normal: "bg-muted text-muted-foreground",
@@ -64,6 +66,7 @@ export default function MemberAnnouncementsPage() {
   const [searchQuery, setSearchQuery] = useState("")
   const [priorityFilter, setPriorityFilter] = useState<string>("all")
   const [categoryFilter, setCategoryFilter] = useState<string>("all")
+  const [timeSort, setTimeSort] = useState<AnnouncementTimeSort>("default")
   const [selectedAnnouncement, setSelectedAnnouncement] = useState<Announcement | null>(null)
 
   const loadAnnouncements = useCallback(async (showError = false) => {
@@ -117,8 +120,8 @@ export default function MemberAnnouncementsPage() {
     return matchesSearch && matchesPriority && matchesCategory
   })
 
-  const sortedAnnouncements = [...filteredAnnouncements].sort(
-    compareAnnouncementsForDisplay
+  const sortedAnnouncements = [...filteredAnnouncements].sort((a, b) =>
+    compareAnnouncementsByTimeSort(a, b, timeSort)
   )
 
   const categories = [...new Set(announcements.map((a) => a.category))]
@@ -199,6 +202,19 @@ export default function MemberAnnouncementsPage() {
                   <SelectItem value="normal">Normal</SelectItem>
                 </SelectContent>
               </Select>
+              <Select
+                value={timeSort}
+                onValueChange={(value) => setTimeSort(value as AnnouncementTimeSort)}
+              >
+                <SelectTrigger className="w-full sm:w-[170px]">
+                  <SelectValue placeholder="Sort" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="default">Priority first</SelectItem>
+                  <SelectItem value="nearest">Time nearest</SelectItem>
+                  <SelectItem value="oldest">Time oldest</SelectItem>
+                </SelectContent>
+              </Select>
               <Select value={categoryFilter} onValueChange={setCategoryFilter}>
                 <SelectTrigger className="w-full sm:w-[140px]">
                   <SelectValue placeholder="Category" />
@@ -257,11 +273,13 @@ export default function MemberAnnouncementsPage() {
                           <Badge variant="secondary">{announcement.category}</Badge>
                         </div>
                       </div>
-                      <CardTitle className="text-xl mt-2">{announcement.title}</CardTitle>
+                      <CardTitle className="text-xl mt-2">
+                        <HighlightText text={announcement.title} query={searchQuery} />
+                      </CardTitle>
                     </CardHeader>
                     <CardContent>
                       <p className="line-clamp-3 text-muted-foreground leading-relaxed whitespace-pre-wrap">
-                        {announcement.content}
+                        <HighlightText text={announcement.content} query={searchQuery} />
                       </p>
                       <div className="flex items-center gap-4 mt-4 text-sm text-muted-foreground">
                         <span className="font-medium text-foreground">{announcement.author}</span>
@@ -289,7 +307,9 @@ export default function MemberAnnouncementsPage() {
           {selectedAnnouncement ? (
             <>
               <DialogHeader>
-                <DialogTitle>{selectedAnnouncement.title}</DialogTitle>
+                <DialogTitle>
+                  <HighlightText text={selectedAnnouncement.title} query={searchQuery} />
+                </DialogTitle>
                 <DialogDescription>
                   {selectedAnnouncement.author} · {formatDate(selectedAnnouncement.date)}
                 </DialogDescription>
@@ -301,7 +321,7 @@ export default function MemberAnnouncementsPage() {
                 <Badge variant="secondary">{selectedAnnouncement.category}</Badge>
               </div>
               <p className="whitespace-pre-wrap leading-relaxed">
-                {selectedAnnouncement.content}
+                <HighlightText text={selectedAnnouncement.content} query={searchQuery} />
               </p>
               <DialogFooter>
                 <Button variant="outline" onClick={() => setSelectedAnnouncement(null)}>

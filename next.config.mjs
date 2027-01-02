@@ -1,6 +1,6 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  serverExternalPackages: ["nodemailer"],
+  serverExternalPackages: ["nodemailer", "pino", "pino-pretty"],
   devIndicators: false,
   typescript: {
     ignoreBuildErrors: true,

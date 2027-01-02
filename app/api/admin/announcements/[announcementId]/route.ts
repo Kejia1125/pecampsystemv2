@@ -12,6 +12,7 @@ import {
   deleteAnnouncementNotifications,
   notifyMembersOfAnnouncement,
 } from "@/lib/announcement-notifications"
+import { isWithinEditWindow } from "@/lib/edit-window"
 
 type RouteContext = { params: Promise<{ announcementId: string }> }
 
@@ -51,6 +52,22 @@ export async function PATCH(request: Request, context: RouteContext) {
       pinned?: boolean
       status?: "draft" | "published" | "scheduled"
       publishDate?: string
+    }
+
+    const contentEditRequested =
+      title !== undefined ||
+      content !== undefined ||
+      priority !== undefined ||
+      category !== undefined ||
+      target !== undefined ||
+      status !== undefined ||
+      publishDate !== undefined
+
+    if (contentEditRequested && !isWithinEditWindow(announcement.createdAt)) {
+      return NextResponse.json(
+        { error: "Announcements can only be edited within 2 minutes" },
+        { status: 403 }
+      )
     }
 
     if (title !== undefined) announcement.title = title.trim()

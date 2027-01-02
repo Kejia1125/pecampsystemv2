@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server"
+import { after, NextResponse } from "next/server"
 import {
   createSession,
   hashPassword,
@@ -56,9 +56,11 @@ export async function PATCH(request: Request) {
       }
       admin.passwordHash = await hashPassword(newPassword)
       admin.mustSetPassword = false
-      await trySendEmail(
-        () => sendPasswordChangedEmail(admin.email, admin.name),
-        `password changed email for ${admin.email}`
+      after(() =>
+        trySendEmail(
+          () => sendPasswordChangedEmail(admin.email, admin.name),
+          `password changed email for ${admin.email}`
+        )
       )
     } else {
       const name = body.name?.toString().trim() ?? ""

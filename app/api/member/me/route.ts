@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server"
+import { after, NextResponse } from "next/server"
 import { connectDB } from "@/lib/mongodb"
 import { MembershipApplicationModel } from "@/lib/models/membership-application"
 import { MembershipRenewalModel } from "@/lib/models/membership-renewal"
@@ -301,9 +301,11 @@ export async function PATCH(request: Request) {
     await member.save()
 
     if (currentPassword || newPassword) {
-      await trySendEmail(
-        () => sendPasswordChangedEmail(member.email, member.fullName),
-        `password changed email for ${member.email}`
+      after(() =>
+        trySendEmail(
+          () => sendPasswordChangedEmail(member.email, member.fullName),
+          `password changed email for ${member.email}`
+        )
       )
     }
 

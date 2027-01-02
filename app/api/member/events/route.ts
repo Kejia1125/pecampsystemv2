@@ -13,6 +13,8 @@ import {
 import { applyLiveRegistrationCounts } from "@/lib/event-registration-counts"
 import { createAdminEventApplicationNotification } from "@/lib/notification-utils"
 import { requireFullMemberAccess } from "@/lib/member-access"
+import { ensureEventHostFields } from "@/lib/event-host"
+import { isPastDate } from "@/lib/date-format"
 
 export async function GET() {
   try {
@@ -22,6 +24,7 @@ export async function GET() {
     }
 
     await connectDB()
+    await ensureEventHostFields()
 
     const ic = normalizeIcPassport(session.icPassport)
     const [events, registrations, applications] = await Promise.all([
@@ -109,6 +112,13 @@ export async function POST(request: Request) {
             error:
               "Title, description, type, date, start time, end time, location, and capacity are required for new event proposals",
           },
+          { status: 400 }
+        )
+      }
+
+      if (isPastDate(date)) {
+        return NextResponse.json(
+          { error: "Event hosting cannot use a date that has already passed" },
           { status: 400 }
         )
       }

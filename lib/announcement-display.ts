@@ -1,12 +1,6 @@
-import type { Announcement, AnnouncementPriority } from "@/lib/types"
+import type { Announcement } from "@/lib/types"
 
 export const ANNOUNCEMENT_PRIORITY_DURATION_MS = 7 * 24 * 60 * 60 * 1000
-
-const PRIORITY_RANK: Record<AnnouncementPriority, number> = {
-  urgent: 2,
-  important: 1,
-  normal: 0,
-}
 
 export function isElevatedAnnouncementPriority(priority?: string) {
   return priority === "important" || priority === "urgent"
@@ -35,14 +29,40 @@ export function isAnnouncementHighlighted(announcement: Announcement) {
   return announcement.pinned || isElevatedAnnouncementPriority(announcement.priority)
 }
 
-export function compareAnnouncementsForDisplay(a: Announcement, b: Announcement) {
-  const aElevated = isElevatedAnnouncementPriority(a.priority) ? 1 : 0
-  const bElevated = isElevatedAnnouncementPriority(b.priority) ? 1 : 0
-  if (aElevated !== bElevated) return bElevated - aElevated
+const PRIORITY_RANK: Record<string, number> = {
+  urgent: 0,
+  important: 1,
+  normal: 2,
+}
 
-  if (aElevated && bElevated && a.priority !== b.priority) {
-    return PRIORITY_RANK[b.priority] - PRIORITY_RANK[a.priority]
-  }
+export type AnnouncementTimeSort = "default" | "nearest" | "oldest"
 
+export function compareAnnouncementsByNearest(a: Announcement, b: Announcement) {
+  const now = Date.now()
+  const aDistance = Math.abs(now - getAnnouncementTimestamp(a))
+  const bDistance = Math.abs(now - getAnnouncementTimestamp(b))
+  if (aDistance !== bDistance) return aDistance - bDistance
   return getAnnouncementTimestamp(b) - getAnnouncementTimestamp(a)
+}
+
+export function compareAnnouncementsByOldest(a: Announcement, b: Announcement) {
+  return getAnnouncementTimestamp(a) - getAnnouncementTimestamp(b)
+}
+
+export function compareAnnouncementsForDisplay(a: Announcement, b: Announcement) {
+  const aRank = PRIORITY_RANK[a.priority] ?? PRIORITY_RANK.normal
+  const bRank = PRIORITY_RANK[b.priority] ?? PRIORITY_RANK.normal
+  if (aRank !== bRank) return aRank - bRank
+  if (Boolean(a.pinned) !== Boolean(b.pinned)) return a.pinned ? -1 : 1
+  return compareAnnouncementsByNearest(a, b)
+}
+
+export function compareAnnouncementsByTimeSort(
+  a: Announcement,
+  b: Announcement,
+  sort: AnnouncementTimeSort
+) {
+  if (sort === "oldest") return compareAnnouncementsByOldest(a, b)
+  if (sort === "nearest") return compareAnnouncementsByNearest(a, b)
+  return compareAnnouncementsForDisplay(a, b)
 }

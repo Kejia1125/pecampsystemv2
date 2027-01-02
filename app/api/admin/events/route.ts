@@ -5,6 +5,7 @@ import { generateEventId, serializeEvent } from "@/lib/event-utils"
 import { applyLiveRegistrationCounts } from "@/lib/event-registration-counts"
 import type { EventStatus, EventType } from "@/lib/types"
 import { denyUnlessAdmin } from "@/lib/admin-auth"
+import { isPastDate } from "@/lib/date-format"
 
 export async function GET() {
   try {
@@ -61,6 +62,13 @@ export async function POST(request: Request) {
       )
     }
 
+    if (isPastDate(date) || isPastDate(endDate || date)) {
+      return NextResponse.json(
+        { error: "Event hosting cannot use a date that has already passed" },
+        { status: 400 }
+      )
+    }
+
     await connectDB()
 
     const event = await EventModel.create({
@@ -80,6 +88,7 @@ export async function POST(request: Request) {
       recruitSpeakers: Boolean(recruitSpeakers),
       recruitVolunteers: Boolean(recruitVolunteers),
       hostName: "PECAMP",
+      hostIcPassport: undefined,
       coHosts: [],
     })
 

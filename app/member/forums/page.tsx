@@ -45,9 +45,12 @@ import {
   formatForumTime,
   getForumInitials,
   getForumLastActivity,
+  orderForumReplies,
 } from "@/lib/forum-display"
 import { cn } from "@/lib/utils"
 import { LIVE_UPDATE_INTERVAL_MS } from "@/lib/session-timeout"
+import { isWithinEditWindow } from "@/lib/edit-window"
+import Link from "next/link"
 
 export default function MemberForumsPage() {
   const { profile } = useMemberProfile()
@@ -62,6 +65,11 @@ export default function MemberForumsPage() {
   const [isNewPostOpen, setIsNewPostOpen] = useState(false)
   const [newPost, setNewPost] = useState({ title: "", content: "", categoryId: "" })
   const [newReply, setNewReply] = useState("")
+  const [replyTo, setReplyTo] = useState<{ id: string; authorName: string } | null>(null)
+  const [editingReplyId, setEditingReplyId] = useState<string | null>(null)
+  const [editingReplyContent, setEditingReplyContent] = useState("")
+  const [editingTopic, setEditingTopic] = useState(false)
+  const [topicDraft, setTopicDraft] = useState({ title: "", content: "" })
   const [isSubmitting, setIsSubmitting] = useState(false)
 
   const loadForumData = async (showError = false) => {
@@ -294,7 +302,7 @@ export default function MemberForumsPage() {
       const res = await fetch(`/api/member/forum/threads/${selectedPost.id}/replies`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ content: newReply }),
+        body: JSON.stringify({ content: newReply, parentReplyId: replyTo?.id }),
       })
       const data = await res.json()
       if (!res.ok) throw new Error(data.error ?? "Failed to post reply")
@@ -306,11 +314,56 @@ export default function MemberForumsPage() {
       setSelectedPost(updatedPost)
       setPosts((prev) => prev.map((p) => (p.id === selectedPost.id ? updatedPost : p)))
       setNewReply("")
+      setReplyTo(null)
       toast.success("Reply posted!")
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed to post reply")
     } finally {
       setIsSubmitting(false)
+    }
+  }
+
+  const handleSaveTopic = async () => {
+    if (!selectedPost) return
+    try {
+      const res = await fetch(`/api/member/forum/threads/${selectedPost.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(topicDraft),
+      })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error ?? "Failed to edit topic")
+      setSelectedPost(data)
+      setPosts((prev) => prev.map((post) => (post.id === data.id ? data : post)))
+      setEditingTopic(false)
+      toast.success("Topic updated")
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to edit topic")
+    }
+  }
+
+  const handleSaveReply = async (replyId: string) => {
+    if (!selectedPost) return
+    try {
+      const res = await fetch(`/api/member/forum/replies/${replyId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ content: editingReplyContent }),
+      })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error ?? "Failed to edit reply")
+      const updatedPost = {
+        ...selectedPost,
+        replies: selectedPost.replies.map((reply) =>
+          reply.id === replyId ? { ...reply, ...data } : reply
+        ),
+      }
+      setSelectedPost(updatedPost)
+      setPosts((prev) => prev.map((post) => (post.id === selectedPost.id ? updatedPost : post)))
+      setEditingReplyId(null)
+      toast.success("Reply updated")
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to edit reply")
     }
   }
 
@@ -355,17 +408,52 @@ export default function MemberForumsPage() {
 
         <Card>
           <CardContent className="divide-y p-0">
-            <article className="flex gap-4 p-5">
+            <article className="flex gap-4 bg-primary/5 p-5">
               <Avatar className="h-11 w-11">
                 <AvatarFallback>{getForumInitials(selectedPost.authorName)}</AvatarFallback>
               </Avatar>
               <div className="min-w-0 flex-1 space-y-3">
                 <div className="flex flex-wrap items-center gap-2 text-sm">
-                  <span className="font-semibold">{selectedPost.authorName}</span>
+                  <Link
+                    href={`/member/members/${encodeURIComponent(selectedPost.authorIcPassport || selectedPost.authorId)}`}
+                    className="font-semibold hover:underline"
+                  >
+                    {selectedPost.authorName}
+                  </Link>
                   <span className="text-muted-foreground">{formatForumTime(selectedPost.date)}</span>
                   <Badge variant="secondary">Original post</Badge>
                 </div>
-                <p className="whitespace-pre-wrap leading-relaxed">{selectedPost.content}</p>
+                {editingTopic ? (
+                  <div className="space-y-2">
+                    <Input
+                      value={topicDraft.title}
+                      onChange={(e) => setTopicDraft((prev) => ({ ...prev, title: e.target.value }))}
+                    />
+                    <Textarea
+                      rows={4}
+                      value={topicDraft.content}
+                      onChange={(e) => setTopicDraft((prev) => ({ ...prev, content: e.target.value }))}
+                    />
+                    <div className="flex gap-2">
+                      <Button size="sm" onClick={() => void handleSaveTopic()}>Save</Button>
+                      <Button size="sm" variant="outline" onClick={() => setEditingTopic(false)}>Cancel</Button>
+                    </div>
+                  </div>
+                ) : (
+                  <p className="whitespace-pre-wrap leading-relaxed">{selectedPost.content}</p>
+                )}
+                {profile?.icPassport === selectedPost.authorId && isWithinEditWindow(selectedPost.date) && !editingTopic ? (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => {
+                      setTopicDraft({ title: selectedPost.title, content: selectedPost.content })
+                      setEditingTopic(true)
+                    }}
+                  >
+                    Edit topic
+                  </Button>
+                ) : null}
                 <Button
                   variant="ghost"
                   size="sm"
@@ -378,18 +466,76 @@ export default function MemberForumsPage() {
               </div>
             </article>
 
-            {selectedPost.replies.map((reply, index) => (
-              <article key={reply.id} className="flex gap-4 p-5">
+            {orderForumReplies(selectedPost.replies).map((reply, index) => (
+              <article
+                key={reply.id}
+                className={cn("flex gap-4 bg-muted/20 p-5", reply.depth > 0 && "bg-muted/40")}
+                style={reply.depth > 0 ? { paddingLeft: `${1.25 + reply.depth * 1.5}rem` } : undefined}
+              >
                 <Avatar className="h-11 w-11">
                   <AvatarFallback>{getForumInitials(reply.authorName)}</AvatarFallback>
                 </Avatar>
                 <div className="min-w-0 flex-1 space-y-2">
                   <div className="flex flex-wrap items-center gap-2 text-sm">
-                    <span className="font-semibold">{reply.authorName}</span>
+                    <Link
+                      href={`/member/members/${encodeURIComponent(reply.authorId)}`}
+                      className="font-semibold hover:underline"
+                    >
+                      {reply.authorName}
+                    </Link>
                     <span className="text-muted-foreground">{formatForumTime(reply.date)}</span>
-                    <span className="text-xs text-muted-foreground">#{index + 1}</span>
+                    <Badge variant="outline">Comment #{index + 1}</Badge>
+                    {reply.parentAuthorName || reply.parentReplyId ? (
+                      <span className="text-xs text-muted-foreground">
+                        Replying to {reply.parentAuthorName || "a comment"}
+                      </span>
+                    ) : null}
                   </div>
-                  <p className="whitespace-pre-wrap leading-relaxed">{reply.content}</p>
+                  {editingReplyId === reply.id ? (
+                    <div className="space-y-2">
+                      <Textarea
+                        rows={3}
+                        value={editingReplyContent}
+                        onChange={(e) => setEditingReplyContent(e.target.value)}
+                      />
+                      <div className="flex gap-2">
+                        <Button size="sm" onClick={() => void handleSaveReply(reply.id)}>Save</Button>
+                        <Button size="sm" variant="outline" onClick={() => setEditingReplyId(null)}>Cancel</Button>
+                      </div>
+                    </div>
+                  ) : (
+                    <p className="whitespace-pre-wrap leading-relaxed">{reply.content}</p>
+                  )}
+                  <div className="flex flex-wrap gap-2">
+                    {hasFullAccess && !selectedPost.isLocked ? (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => setReplyTo({ id: reply.id, authorName: reply.authorName })}
+                      >
+                        Reply
+                      </Button>
+                    ) : null}
+                    {profile?.icPassport === reply.authorId && isWithinEditWindow(reply.date) ? (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => {
+                          setEditingReplyId(reply.id)
+                          setEditingReplyContent(reply.content)
+                        }}
+                      >
+                        Edit
+                      </Button>
+                    ) : null}
+                    {reply.authorId !== profile?.icPassport ? (
+                      <Button variant="ghost" size="sm" asChild>
+                        <Link href={`/member/messages?to=${encodeURIComponent(reply.authorId)}`}>
+                          Message
+                        </Link>
+                      </Button>
+                    ) : null}
+                  </div>
                 </div>
               </article>
             ))}
@@ -401,8 +547,13 @@ export default function MemberForumsPage() {
             <CardContent className="space-y-3 p-5">
               <h2 className="flex items-center gap-2 font-semibold">
                 <MessageSquare className="h-5 w-5" />
-                Reply to this topic
+                {replyTo ? `Reply to ${replyTo.authorName}` : "Reply to this topic"}
               </h2>
+              {replyTo ? (
+                <Button variant="ghost" size="sm" onClick={() => setReplyTo(null)}>
+                  Cancel reply to comment
+                </Button>
+              ) : null}
               <Textarea
                 placeholder="Write your reply..."
                 rows={4}

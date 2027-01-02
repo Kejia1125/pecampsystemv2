@@ -8,6 +8,8 @@ export interface ForumReplyDocument {
   authorName: string
   likes: number
   likedBy: string[]
+  parentReplyId?: string
+  createdAt?: Date
 }
 
 const forumReplySchema = new Schema<ForumReplyDocument>(
@@ -19,6 +21,7 @@ const forumReplySchema = new Schema<ForumReplyDocument>(
     authorName: { type: String, required: true },
     likes: { type: Number, default: 0, min: 0 },
     likedBy: { type: [String], default: [] },
+    parentReplyId: { type: String },
   },
   { timestamps: true }
 )

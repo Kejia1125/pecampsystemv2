@@ -33,6 +33,7 @@ import {
 import { StatusBadge } from "@/components/status-badge"
 import { OrganisationField } from "@/components/organisation-field"
 import { LoadingState } from "@/components/loading-state"
+import { PasswordInput } from "@/components/password-input"
 import { useMemberProfile } from "@/components/member-profile-provider"
 import {
   formatMemberDate,
@@ -554,9 +555,8 @@ export default function MemberProfilePage() {
                   <div className="space-y-4">
                     <div className="space-y-2">
                       <Label htmlFor="currentPassword">Current Password</Label>
-                      <Input
+                      <PasswordInput
                         id="currentPassword"
-                        type="password"
                         value={passwordForm.currentPassword}
                         onChange={(e) =>
                           setPasswordForm((prev) => ({
@@ -568,9 +568,8 @@ export default function MemberProfilePage() {
                     </div>
                     <div className="space-y-2">
                       <Label htmlFor="newPassword">New Password</Label>
-                      <Input
+                      <PasswordInput
                         id="newPassword"
-                        type="password"
                         value={passwordForm.newPassword}
                         onChange={(e) =>
                           setPasswordForm((prev) => ({
@@ -583,9 +582,8 @@ export default function MemberProfilePage() {
                     </div>
                     <div className="space-y-2">
                       <Label htmlFor="confirmPassword">Confirm New Password</Label>
-                      <Input
+                      <PasswordInput
                         id="confirmPassword"
-                        type="password"
                         value={passwordForm.confirmPassword}
                         onChange={(e) =>
                           setPasswordForm((prev) => ({

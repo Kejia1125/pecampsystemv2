@@ -1,4 +1,5 @@
 import { connectDB } from "@/lib/mongodb"
+import { logger } from "@/lib/logger"
 import {
   SystemLogModel,
   type SystemLogCategory,
@@ -18,9 +19,14 @@ type LogInput = {
   details?: string
 }
 
-function sanitize(value?: string) {
+function sanitize(value?: string, maxLength = 500) {
   if (!value) return undefined
-  return value.replace(/\s+/g, " ").trim().slice(0, 500)
+  return value.replace(/\s+/g, " ").trim().slice(0, maxLength)
+}
+
+function sanitizeDetails(value?: string, maxLength = 8000) {
+  if (!value) return undefined
+  return value.trim().slice(0, maxLength)
 }
 
 export async function writeSystemLog(input: LogInput) {
@@ -34,23 +40,41 @@ export async function writeSystemLog(input: LogInput) {
     path: sanitize(input.path),
     method: sanitize(input.method),
     statusCode: input.statusCode,
-    details: sanitize(input.details),
+    details: sanitizeDetails(input.details),
+  }
+
+  const payload = {
+    category: entry.category,
+    action: entry.action,
+    actorName: entry.actorName,
+    actorRole: entry.actorRole,
+    path: entry.path,
+    method: entry.method,
+    statusCode: entry.statusCode,
+    details: entry.details,
   }
 
   if (entry.level === "error" || entry.category === "error") {
-    console.error("[Error log]", entry)
+    logger.error(payload, entry.message)
+  } else if (entry.level === "warning") {
+    logger.warn(payload, entry.message)
   } else {
-    console.log("[Activity log]", entry)
+    logger.info(payload, entry.message)
   }
 
   try {
     await connectDB()
     await SystemLogModel.create(entry)
   } catch (error) {
-    console.error("[Error log]", {
-      action: "system_log_store_failed",
-      message: error instanceof Error ? error.message : String(error),
-    })
+    logger.error(
+      {
+        action: "system_log_store_failed",
+        err: error,
+        stack: error instanceof Error ? error.stack : undefined,
+        message: error instanceof Error ? error.message : String(error),
+      },
+      "Failed to store system log"
+    )
   }
 }
 

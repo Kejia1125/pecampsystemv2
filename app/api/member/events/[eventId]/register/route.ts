@@ -6,6 +6,7 @@ import { getSession } from "@/lib/auth"
 import { serializeEvent } from "@/lib/event-utils"
 import { requireFullMemberAccess } from "@/lib/member-access"
 import { createAdminEventRegistrationNotification } from "@/lib/notification-utils"
+import { eventsOverlap } from "@/lib/event-schedule"
 
 type RouteContext = { params: Promise<{ eventId: string }> }
 
@@ -50,6 +51,25 @@ export async function POST(_request: Request, context: RouteContext) {
         { error: "You are already registered for this event" },
         { status: 409 }
       )
+    }
+
+    const otherRegistrations = await EventRegistrationModel.find({
+      icPassport: member.icPassport,
+      status: "registered",
+      eventId: { $ne: eventId },
+    }).lean()
+    const otherEventIds = otherRegistrations.map((item) => item.eventId)
+    if (otherEventIds.length > 0) {
+      const otherEvents = await EventModel.find({ eventId: { $in: otherEventIds } }).lean()
+      const conflict = otherEvents.find((other) => eventsOverlap(event, other))
+      if (conflict) {
+        return NextResponse.json(
+          {
+            error: `This time slot overlaps with ${conflict.title}. You can only register for one event in the same time slot.`,
+          },
+          { status: 409 }
+        )
+      }
     }
 
     await EventRegistrationModel.findOneAndUpdate(

@@ -6,6 +6,7 @@ import { serializeEvent } from "@/lib/event-utils"
 import { applyLiveRegistrationCounts } from "@/lib/event-registration-counts"
 import type { EventStatus, EventType } from "@/lib/types"
 import { denyUnlessAdmin } from "@/lib/admin-auth"
+import { isPastDate } from "@/lib/date-format"
 
 type RouteContext = { params: Promise<{ eventId: string }> }
 
@@ -44,6 +45,9 @@ export async function PATCH(request: Request, context: RouteContext) {
       return NextResponse.json({ error: "Event not found" }, { status: 404 })
     }
 
+    const originalDate = event.date
+    const originalEndDate = event.endDate
+
     const allowedFields = [
       "title",
       "description",
@@ -79,6 +83,16 @@ export async function PATCH(request: Request, context: RouteContext) {
     if (!event.description?.trim() || !event.time?.trim() || !event.endTime?.trim() || !event.location?.trim()) {
       return NextResponse.json(
         { error: "Description, start time, end time, and location are required" },
+        { status: 400 }
+      )
+    }
+
+    if (
+      (event.date !== originalDate && isPastDate(event.date)) ||
+      (event.endDate !== originalEndDate && isPastDate(event.endDate))
+    ) {
+      return NextResponse.json(
+        { error: "Event hosting cannot use a date that has already passed" },
         { status: 400 }
       )
     }

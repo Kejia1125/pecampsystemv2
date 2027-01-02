@@ -144,8 +144,11 @@ export async function submitOrganisationReview(params: {
     read: false,
   })
 
-  await trySendEmail(
-    () => notifyAdminPendingOrganisationReview(params.memberName, submittedName),
-    `admin organisation review notice for ${params.applicationId}`
+  const { after } = await import("next/server")
+  after(() =>
+    trySendEmail(
+      () => notifyAdminPendingOrganisationReview(params.memberName, submittedName),
+      `admin organisation review notice for ${params.applicationId}`
+    )
   )
 }

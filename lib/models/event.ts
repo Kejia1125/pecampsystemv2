@@ -27,6 +27,7 @@ export interface EventDocument {
   recruitVolunteers: boolean
   image?: string
   hostName?: string
+  hostIcPassport?: string
   coHosts?: string[]
   sourceApplicationId?: string
 }
@@ -68,6 +69,10 @@ const eventSchema = new Schema<EventDocument>(
     recruitSpeakers: { type: Boolean, default: false },
     recruitVolunteers: { type: Boolean, default: false },
     image: String,
+    hostName: String,
+    hostIcPassport: String,
+    coHosts: { type: [String], default: [] },
+    sourceApplicationId: String,
   },
   { timestamps: true }
 )

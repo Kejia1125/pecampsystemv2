@@ -10,8 +10,10 @@ import {
 } from "@/lib/auth"
 import { ensureMemberIds, normalizeMemberId } from "@/lib/member-id"
 import { logAuthEvent, logSystemError } from "@/lib/system-log"
+import { logger } from "@/lib/logger"
+import { withApiActivityLog } from "@/lib/api-activity-log"
 
-export async function POST(request: Request) {
+async function login(request: Request) {
   try {
     const body = await request.json()
     const { icPassport, password, role } = body
@@ -95,6 +97,11 @@ export async function POST(request: Request) {
         path: "/api/auth/login",
         method: "POST",
       })
+
+      logger.info(
+        { path: "/api/auth/login", method: "POST", role: "admin" },
+        "Administrator login succeeded"
+      )
 
       return NextResponse.json({ success: true, redirectUrl: "/admin/dashboard" })
     }
@@ -214,9 +221,24 @@ export async function POST(request: Request) {
       method: "POST",
     })
 
+    logger.info(
+      { path: "/api/auth/login", method: "POST", role: "member" },
+      "Member login succeeded"
+    )
+
     return NextResponse.json({ success: true, redirectUrl: "/member/dashboard" })
   } catch (error) {
     const message = error instanceof Error ? error.message : "Login failed"
+    logger.error(
+      {
+        err: error,
+        stack: error instanceof Error ? error.stack : undefined,
+        path: "/api/auth/login",
+        method: "POST",
+        statusCode: 500,
+      },
+      "Login failed"
+    )
     await logSystemError("login_error", error, {
       path: "/api/auth/login",
       method: "POST",
@@ -225,3 +247,5 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: message }, { status: 500 })
   }
 }
+
+export const POST = withApiActivityLog(login)

@@ -1,4 +1,4 @@
-import type { ForumPost } from "@/lib/types"
+import type { ForumPost, ForumReply } from "@/lib/types"
 import { formatIsoDate } from "@/lib/date-format"
 
 export function formatForumTime(dateString: string) {
@@ -21,6 +21,32 @@ export function getForumLastActivity(post: ForumPost) {
     date: lastReply?.date ?? post.date,
     authorName: lastReply?.authorName ?? post.authorName,
   }
+}
+
+export function orderForumReplies(replies: ForumReply[]) {
+  const ids = new Set(replies.map((reply) => reply.id))
+  const children = new Map<string, ForumReply[]>()
+  const roots: ForumReply[] = []
+
+  for (const reply of replies) {
+    if (reply.parentReplyId && ids.has(reply.parentReplyId)) {
+      const list = children.get(reply.parentReplyId) ?? []
+      list.push(reply)
+      children.set(reply.parentReplyId, list)
+    } else {
+      roots.push(reply)
+    }
+  }
+
+  const ordered: Array<ForumReply & { depth: number }> = []
+  const walk = (items: ForumReply[], depth: number) => {
+    for (const item of items) {
+      ordered.push({ ...item, depth })
+      walk(children.get(item.id) ?? [], depth + 1)
+    }
+  }
+  walk(roots, 0)
+  return ordered
 }
 
 export function getForumInitials(name: string) {

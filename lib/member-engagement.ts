@@ -111,6 +111,7 @@ export async function buildMemberEngagementRecords(icPassport?: string) {
             title: application.proposedTitle || application.eventTitle,
             status: application.status,
             date: toIso(application.submittedAt),
+            eventId: application.eventId,
           })
         } else if (application.type === "speaker") {
           activities.push({
@@ -119,6 +120,7 @@ export async function buildMemberEngagementRecords(icPassport?: string) {
             title: application.eventTitle,
             status: application.status,
             date: toIso(application.submittedAt),
+            eventId: application.eventId,
           })
         } else if (application.type === "volunteer") {
           activities.push({
@@ -127,6 +129,7 @@ export async function buildMemberEngagementRecords(icPassport?: string) {
             title: application.eventTitle,
             status: application.status,
             date: toIso(application.submittedAt),
+            eventId: application.eventId,
           })
         }
       }
@@ -139,6 +142,7 @@ export async function buildMemberEngagementRecords(icPassport?: string) {
           title: event?.title ?? registration.eventId,
           status: registration.status,
           date: toIso(registration.registeredAt),
+          eventId: registration.eventId,
         })
       }
 

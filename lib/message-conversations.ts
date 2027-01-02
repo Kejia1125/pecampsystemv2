@@ -3,6 +3,8 @@ import type { Message } from "@/lib/types"
 export const ADMIN_CONVERSATION_ID = "admin"
 
 export type MessageConversation = {
+  conversationId: string
+  topicSubject: string
   partnerId: string
   partnerName: string
   partnerIcPassport?: string
@@ -11,6 +13,14 @@ export type MessageConversation = {
   messages: Message[]
   lastMessage: Message
   unreadCount: number
+}
+
+export function normalizeTopicSubject(subject: string) {
+  return subject.trim().replace(/^(re:\s*)+/i, "").trim() || "Message"
+}
+
+export function conversationKey(partnerId: string, subject: string) {
+  return `${normalizeParticipantId(partnerId)}::${normalizeTopicSubject(subject).toLowerCase()}`
 }
 
 export function normalizeParticipantId(id: string) {
@@ -49,11 +59,14 @@ export function buildMessageConversations(
 
   for (const message of messages) {
     const partner = getConversationPartner(message, currentUserId)
-    const key = normalizeParticipantId(partner.id)
+    const topicSubject = normalizeTopicSubject(message.subject)
+    const key = conversationKey(partner.id, topicSubject)
     const existing = grouped.get(key)
 
     if (!existing) {
       grouped.set(key, {
+        conversationId: key,
+        topicSubject,
         partnerId: partner.id,
         partnerName: partner.name,
         partnerIcPassport: partner.icPassport,
@@ -132,6 +145,5 @@ export function conversationMatchesSearch(
 }
 
 export function replySubject(subject: string) {
-  const trimmed = subject.trim() || "Message"
-  return trimmed.toLowerCase().startsWith("re:") ? trimmed : `Re: ${trimmed}`
+  return normalizeTopicSubject(subject)
 }

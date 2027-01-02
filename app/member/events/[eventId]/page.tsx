@@ -6,11 +6,22 @@ import { useParams } from "next/navigation"
 import { CheckCircle2, HandHeart, Mic } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { Textarea } from "@/components/ui/textarea"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 import { LoadingState } from "@/components/loading-state"
 import { EventDetailsSection, EventDetailsView } from "@/components/event-details-view"
 import { MemberEventRecruitmentActions } from "@/components/member-event-recruitment-actions"
 import { useMemberProfile } from "@/components/member-profile-provider"
 import { isEventHistory } from "@/lib/event-history"
+import { getTodayDateString, isPastDate } from "@/lib/date-format"
 import type { Event } from "@/lib/types"
 import { toast } from "sonner"
 
@@ -41,6 +52,18 @@ export default function MemberEventDetailsPage() {
   const [applications, setApplications] = useState<MemberEventApplication[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [isSaving, setIsSaving] = useState(false)
+  const [editForm, setEditForm] = useState({
+    title: "",
+    description: "",
+    date: "",
+    endDate: "",
+    time: "",
+    endTime: "",
+    location: "",
+    notifyMethod: "none",
+    notifyMessage: "",
+  })
 
   const loadEvent = useCallback(async () => {
     try {
@@ -48,6 +71,17 @@ export default function MemberEventDetailsPage() {
       const data = await res.json()
       if (!res.ok) throw new Error(data.error ?? "Failed to load event")
       setEvent(data.event)
+      setEditForm({
+        title: data.event.title ?? "",
+        description: data.event.description ?? "",
+        date: data.event.date ?? "",
+        endDate: data.event.endDate ?? "",
+        time: data.event.time ?? "",
+        endTime: data.event.endTime ?? "",
+        location: data.event.location ?? "",
+        notifyMethod: "none",
+        notifyMessage: "",
+      })
       setRegistered(Boolean(data.registered))
       setApplications(Array.isArray(data.applications) ? data.applications : [])
       setError(null)
@@ -65,19 +99,15 @@ export default function MemberEventDetailsPage() {
 
   const handleRegister = async () => {
     if (!event) return
-    const previousEvent = event
-    const previousRegistered = registered
-    setRegistered(true)
-    setEvent({ ...event, registered: event.registered + 1 })
-    toast.success("Successfully registered for the event!")
     try {
       const res = await fetch(`/api/member/events/${event.id}/register`, { method: "POST" })
       const data = await res.json()
       if (!res.ok) throw new Error(data.error ?? "Registration failed")
+      setRegistered(true)
+      setEvent({ ...event, registered: event.registered + 1 })
+      toast.success("Successfully registered for the event!")
       await loadEvent()
     } catch (err) {
-      setEvent(previousEvent)
-      setRegistered(previousRegistered)
       toast.error(err instanceof Error ? err.message : "Registration failed")
     }
   }
@@ -121,6 +151,38 @@ export default function MemberEventDetailsPage() {
   const canAct = hasFullAccess && !isEventHistory(event)
   const isFull = event.registered >= event.capacity
   const recruitmentOpen = event.recruitSpeakers || event.recruitVolunteers
+  const isHost = Boolean(
+    profile &&
+      ((event.hostIcPassport && event.hostIcPassport === profile.icPassport) ||
+        (!event.hostIcPassport && event.hostName === profile.fullName))
+  )
+
+  const handleSaveHostedEvent = async () => {
+    if (!event) return
+    if (
+      (editForm.date !== event.date && isPastDate(editForm.date)) ||
+      (editForm.endDate !== event.endDate && isPastDate(editForm.endDate))
+    ) {
+      toast.error("Event hosting cannot use a date that has already passed")
+      return
+    }
+    setIsSaving(true)
+    try {
+      const res = await fetch(`/api/member/events/${event.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(editForm),
+      })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error ?? "Failed to update event")
+      setEvent(data.event)
+      toast.success("Event details updated")
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to update event")
+    } finally {
+      setIsSaving(false)
+    }
+  }
 
   return (
     <div className="space-y-6">
@@ -203,6 +265,104 @@ export default function MemberEventDetailsPage() {
           </div>
         ) : null}
       </EventDetailsView>
+
+      {isHost ? (
+        <EventDetailsSection title="Update hosted event">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-2 sm:col-span-2">
+              <Label htmlFor="host-title">Title</Label>
+              <Input
+                id="host-title"
+                value={editForm.title}
+                onChange={(e) => setEditForm((prev) => ({ ...prev, title: e.target.value }))}
+              />
+            </div>
+            <div className="space-y-2 sm:col-span-2">
+              <Label htmlFor="host-description">Description</Label>
+              <Textarea
+                id="host-description"
+                rows={4}
+                value={editForm.description}
+                onChange={(e) => setEditForm((prev) => ({ ...prev, description: e.target.value }))}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="host-date">Date</Label>
+              <Input
+                id="host-date"
+                type="date"
+                min={getTodayDateString()}
+                value={editForm.date}
+                onChange={(e) => setEditForm((prev) => ({ ...prev, date: e.target.value }))}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="host-end-date">End date</Label>
+              <Input
+                id="host-end-date"
+                type="date"
+                min={getTodayDateString()}
+                value={editForm.endDate}
+                onChange={(e) => setEditForm((prev) => ({ ...prev, endDate: e.target.value }))}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="host-time">Start time</Label>
+              <Input
+                id="host-time"
+                value={editForm.time}
+                onChange={(e) => setEditForm((prev) => ({ ...prev, time: e.target.value }))}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="host-end-time">End time</Label>
+              <Input
+                id="host-end-time"
+                value={editForm.endTime}
+                onChange={(e) => setEditForm((prev) => ({ ...prev, endTime: e.target.value }))}
+              />
+            </div>
+            <div className="space-y-2 sm:col-span-2">
+              <Label htmlFor="host-location">Location</Label>
+              <Input
+                id="host-location"
+                value={editForm.location}
+                onChange={(e) => setEditForm((prev) => ({ ...prev, location: e.target.value }))}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>Notify participants</Label>
+              <Select
+                value={editForm.notifyMethod}
+                onValueChange={(notifyMethod) => setEditForm((prev) => ({ ...prev, notifyMethod }))}
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">Do not notify</SelectItem>
+                  <SelectItem value="message">Send update message</SelectItem>
+                  <SelectItem value="email">Send email</SelectItem>
+                  <SelectItem value="both">Send message and email</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2 sm:col-span-2">
+              <Label htmlFor="host-notify-message">Update message</Label>
+              <Textarea
+                id="host-notify-message"
+                rows={3}
+                placeholder="Optional note for participants"
+                value={editForm.notifyMessage}
+                onChange={(e) => setEditForm((prev) => ({ ...prev, notifyMessage: e.target.value }))}
+              />
+            </div>
+          </div>
+          <Button className="mt-4" onClick={() => void handleSaveHostedEvent()} disabled={isSaving}>
+            {isSaving ? "Saving..." : "Save event changes"}
+          </Button>
+        </EventDetailsSection>
+      ) : null}
 
       {applications.length > 0 ? (
         <EventDetailsSection title="Your applications">

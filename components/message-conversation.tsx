@@ -43,6 +43,7 @@ function formatBubbleTime(dateString: string) {
 type MessageConversationPanelProps = {
   conversations: MessageConversation[]
   selectedPartnerId: string | null
+  selectedConversationId?: string | null
   currentUserId: string
   canReply: boolean
   isSending?: boolean
@@ -52,11 +53,13 @@ type MessageConversationPanelProps = {
   onBack?: () => void
   onSendReply?: (content: string) => Promise<boolean> | boolean
   onToggleStar?: (message: Message) => void
+  onEditMessage?: (message: Message, content: string) => Promise<boolean> | boolean
 }
 
 export function MessageConversationPanel({
   conversations,
   selectedPartnerId,
+  selectedConversationId,
   currentUserId,
   canReply,
   isSending = false,
@@ -66,24 +69,29 @@ export function MessageConversationPanel({
   onBack,
   onSendReply,
   onToggleStar,
+  onEditMessage,
 }: MessageConversationPanelProps) {
   const [reply, setReply] = useState("")
+  const [editingId, setEditingId] = useState<string | null>(null)
+  const [editingContent, setEditingContent] = useState("")
   const threadEndRef = useRef<HTMLDivElement>(null)
-  const selectedKey = selectedPartnerId
-    ? normalizeParticipantId(selectedPartnerId)
-    : null
+  const selectedKey = selectedConversationId ?? selectedPartnerId
   const selectedConversation =
-    conversations.find(
-      (conversation) => normalizeParticipantId(conversation.partnerId) === selectedKey
+    conversations.find((conversation) =>
+      selectedConversationId
+        ? conversation.conversationId === selectedConversationId
+        : selectedPartnerId !== null &&
+          normalizeParticipantId(conversation.partnerId) ===
+            normalizeParticipantId(selectedPartnerId)
     ) ?? null
 
   useEffect(() => {
     setReply("")
-  }, [selectedPartnerId])
+  }, [selectedPartnerId, selectedConversationId])
 
   useEffect(() => {
     threadEndRef.current?.scrollIntoView({ block: "end" })
-  }, [selectedConversation?.messages.length, selectedPartnerId])
+  }, [selectedConversation?.messages.length, selectedPartnerId, selectedConversationId])
 
   const handleSend = async () => {
     if (!onSendReply || !reply.trim() || isSending) return
@@ -109,7 +117,10 @@ export function MessageConversationPanel({
             {conversations.map((conversation) => {
               const isSelected =
                 selectedKey !== null &&
-                normalizeParticipantId(conversation.partnerId) === selectedKey
+                (selectedConversationId
+                  ? conversation.conversationId === selectedConversationId
+                  : normalizeParticipantId(conversation.partnerId) ===
+                    normalizeParticipantId(selectedPartnerId ?? ""))
               const previewPrefix = isSentByCurrentUser(
                 conversation.lastMessage,
                 currentUserId
@@ -119,7 +130,7 @@ export function MessageConversationPanel({
 
               return (
                 <button
-                  key={conversation.partnerId}
+                  key={conversation.conversationId}
                   type="button"
                   onClick={() => onSelectConversation(conversation)}
                   className={cn(
@@ -149,6 +160,9 @@ export function MessageConversationPanel({
                         {formatConversationTime(conversation.lastMessage.date)}
                       </span>
                     </div>
+                    <p className="truncate text-xs text-muted-foreground">
+                      {conversation.topicSubject}
+                    </p>
                     <p className="truncate text-sm text-muted-foreground">
                       {previewPrefix}
                       {conversation.lastMessage.content}
@@ -191,7 +205,7 @@ export function MessageConversationPanel({
                   {selectedConversation.partnerName}
                 </p>
                 <p className="truncate text-xs text-muted-foreground">
-                  {selectedConversation.partnerInstitution || "Conversation"}
+                  {selectedConversation.topicSubject}
                 </p>
               </div>
             </div>
@@ -243,10 +257,54 @@ export function MessageConversationPanel({
                           </button>
                         ) : null}
                       </div>
-                      <p className="text-sm font-medium">{message.subject}</p>
-                      <p className="mt-1 whitespace-pre-wrap text-sm leading-relaxed">
-                        {message.content}
-                      </p>
+                      {editingId === message.id ? (
+                        <div className="mt-2 space-y-2">
+                          <Textarea
+                            value={editingContent}
+                            onChange={(event) => setEditingContent(event.target.value)}
+                            rows={3}
+                            className="bg-background text-foreground"
+                          />
+                          <div className="flex gap-2">
+                            <Button
+                              size="sm"
+                              variant="secondary"
+                              onClick={() => {
+                                void Promise.resolve(
+                                  onEditMessage?.(message, editingContent)
+                                ).then((ok) => {
+                                  if (ok) setEditingId(null)
+                                })
+                              }}
+                            >
+                              Save
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => setEditingId(null)}
+                            >
+                              Cancel
+                            </Button>
+                          </div>
+                        </div>
+                      ) : (
+                        <p className="mt-1 whitespace-pre-wrap text-sm leading-relaxed">
+                          {message.content}
+                        </p>
+                      )}
+                      {sent && onEditMessage && Date.now() - new Date(message.date).getTime() <= 2 * 60 * 1000 ? (
+                        <button
+                          type="button"
+                          className="mt-1 text-[11px] underline"
+                          onClick={() => {
+                            setEditingId(message.id)
+                            setEditingContent(message.content)
+                          }}
+                        >
+                          Edit
+                        </button>
+                      ) : null}
                       <p
                         className={cn(
                           "mt-2 text-[11px]",

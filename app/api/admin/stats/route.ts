@@ -22,6 +22,7 @@ import { formatIsoDate } from "@/lib/date-format"
 import { denyUnlessAdmin } from "@/lib/admin-auth"
 import { OrganisationReviewModel } from "@/lib/models/organisation-review"
 import { sendMembershipRenewalReminders } from "@/lib/membership-reminders"
+import { logger } from "@/lib/logger"
 import { isEventHistory } from "@/lib/event-history"
 
 const CHART_COLORS = [
@@ -200,7 +201,14 @@ export async function GET() {
 
     await connectDB()
     void sendMembershipRenewalReminders().catch((error) => {
-      console.error("[Email] Failed to run membership reminder check", error)
+      logger.error(
+        {
+          err: error,
+          stack: error instanceof Error ? error.stack : undefined,
+          path: "/api/admin/stats",
+        },
+        "Failed to run membership reminder check"
+      )
     })
 
     const [

@@ -46,6 +46,7 @@ export function serializeEvent(doc: EventDocument & { _id?: { toString(): string
     recruitVolunteers: doc.recruitVolunteers ?? false,
     image: doc.image,
     hostName: doc.hostName?.trim() || "PECAMP",
+    hostIcPassport: doc.hostIcPassport,
     coHosts: (doc.coHosts ?? []).filter(Boolean),
   }
 }

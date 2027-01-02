@@ -6,6 +6,7 @@ import { generateEventId, generateSpeakerId, serializeEventApplication } from "@
 import { createMemberNotification } from "@/lib/notification-utils"
 import { denyUnlessAdmin } from "@/lib/admin-auth"
 import { sendEventApplicationRejectionEmail, trySendEmail } from "@/lib/email"
+import { isPastDate } from "@/lib/date-format"
 
 type RouteContext = { params: Promise<{ applicationId: string }> }
 
@@ -63,6 +64,12 @@ export async function PATCH(request: Request, context: RouteContext) {
         application.eventId = existingEvent.eventId
         createdEvent = existingEvent
       } else {
+        if (isPastDate(application.proposedDate)) {
+          return NextResponse.json(
+            { error: "Event hosting cannot use a date that has already passed" },
+            { status: 400 }
+          )
+        }
         const eventId = generateEventId()
         createdEvent = await EventModel.create({
           eventId,
@@ -81,6 +88,7 @@ export async function PATCH(request: Request, context: RouteContext) {
           recruitSpeakers: Boolean(application.proposedRecruitSpeakers),
           recruitVolunteers: Boolean(application.proposedRecruitVolunteers),
           hostName: application.applicantName,
+          hostIcPassport: application.applicantIcPassport,
           coHosts: ["PECAMP"],
           sourceApplicationId: application.applicationId,
         })

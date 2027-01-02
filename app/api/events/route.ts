@@ -4,8 +4,10 @@ import { EventModel } from "@/lib/models/event"
 import { serializeEvent } from "@/lib/event-utils"
 import { applyLiveRegistrationCounts } from "@/lib/event-registration-counts"
 import type { EventStatus, EventType } from "@/lib/types"
+import { logger } from "@/lib/logger"
+import { withApiActivityLog } from "@/lib/api-activity-log"
 
-export async function GET(request: Request) {
+async function getEvents(request: Request) {
   try {
     const { searchParams } = new URL(request.url)
     const status = searchParams.get("status") as EventStatus | "all" | null
@@ -43,6 +45,18 @@ export async function GET(request: Request) {
     )
   } catch (error) {
     const message = error instanceof Error ? error.message : "Failed to load events"
+    logger.error(
+      {
+        err: error,
+        stack: error instanceof Error ? error.stack : undefined,
+        path: "/api/events",
+        method: "GET",
+        statusCode: 500,
+      },
+      "Failed to load events"
+    )
     return NextResponse.json({ error: message }, { status: 500 })
   }
 }
+
+export const GET = withApiActivityLog(getEvents)

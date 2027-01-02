@@ -269,7 +269,7 @@ export default function RegisterPage() {
                       <Label htmlFor="icPassport">IC/Passport Number *</Label>
                       <Input
                         id="icPassport"
-                        placeholder="e.g., 900101-01-1234"
+                        placeholder="IC: 900101-01-1234 or Passport: A12345678"
                         value={formData.icPassport}
                         onChange={(e) => setFormData({ ...formData, icPassport: e.target.value })}
                         className={errors.icPassport ? "border-destructive" : ""}
@@ -414,6 +414,7 @@ export default function RegisterPage() {
                             <Label htmlFor="programmeOfStudy">Programme of Study *</Label>
                             <Input
                               id="programmeOfStudy"
+                              placeholder="e.g., Bachelor of Computer Science"
                               value={formData.programmeOfStudy}
                               onChange={(e) =>
                                 setFormData({
@@ -433,6 +434,7 @@ export default function RegisterPage() {
                             <Label htmlFor="fieldOfStudy">Relevant Field of Study *</Label>
                             <Input
                               id="fieldOfStudy"
+                              placeholder="e.g., Information retrieval and knowledge management"
                               value={formData.fieldOfStudy}
                               onChange={(e) =>
                                 setFormData({ ...formData, fieldOfStudy: e.target.value })
@@ -489,6 +491,7 @@ export default function RegisterPage() {
                             <Textarea
                               id="academicQualifications"
                               rows={3}
+                              placeholder="e.g., PhD in Information Science, Universiti Malaya, 2018"
                               value={formData.academicQualifications}
                               onChange={(e) =>
                                 setFormData({
@@ -513,6 +516,7 @@ export default function RegisterPage() {
                             <Textarea
                               id="professionalBackground"
                               rows={3}
+                              placeholder="e.g., Senior lecturer in knowledge management with 8 years of teaching and research experience"
                               value={formData.professionalBackground}
                               onChange={(e) =>
                                 setFormData({
@@ -536,6 +540,7 @@ export default function RegisterPage() {
                             </Label>
                             <Input
                               id="fieldOfExpertise"
+                              placeholder="e.g., Information retrieval, digital libraries"
                               value={formData.fieldOfExpertise}
                               onChange={(e) =>
                                 setFormData({

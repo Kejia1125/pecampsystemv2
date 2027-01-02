@@ -69,6 +69,7 @@ export interface Event {
   recruitVolunteers: boolean
   image?: string
   hostName?: string
+  hostIcPassport?: string
   coHosts?: string[]
 }
 
@@ -149,6 +150,8 @@ export interface ForumReply {
   date: string
   likes: number
   liked?: boolean
+  parentReplyId?: string
+  parentAuthorName?: string
 }
 
 export interface Message {

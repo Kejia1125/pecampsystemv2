@@ -194,15 +194,17 @@ export async function POST(request: Request) {
       )
     )
 
-    await logSystemActivity(
-      "membership_application_submitted",
-      `${application.fullName} submitted a membership application`,
-      {
-        actorName: application.fullName,
-        actorRole: "applicant",
-        path: "/api/register",
-        method: "POST",
-      }
+    after(() =>
+      logSystemActivity(
+        "membership_application_submitted",
+        `${application.fullName} submitted a membership application`,
+        {
+          actorName: application.fullName,
+          actorRole: "applicant",
+          path: "/api/register",
+          method: "POST",
+        }
+      )
     )
 
     return NextResponse.json({

@@ -30,10 +30,11 @@ import {
   getEventApplicationTypeLabel,
 } from "@/lib/event-utils"
 import { isEventHistory } from "@/lib/event-history"
+import { getEventDisplayStatus } from "@/lib/event-schedule"
 import { StatusBadge } from "@/components/status-badge"
 import { MemberEventRecruitmentActions } from "@/components/member-event-recruitment-actions"
 import { toast } from "sonner"
-import { formatIsoDate, formatIsoDateTime } from "@/lib/date-format"
+import { formatIsoDate, formatIsoDateTime, getTodayDateString, isPastDate } from "@/lib/date-format"
 import { PortalPageHeader } from "@/components/portal-page-header"
 import { useMemberProfile } from "@/components/member-profile-provider"
 import {
@@ -105,6 +106,7 @@ export default function MemberEventsPage() {
   const [events, setEvents] = useState<Event[]>([])
   const [searchTerm, setSearchTerm] = useState("")
   const [categoryFilter, setCategoryFilter] = useState<string>("all")
+  const [hostFilter, setHostFilter] = useState<string>("all")
   const [viewMode, setViewMode] = useState<"grid" | "calendar">("grid")
   const [registeredEvents, setRegisteredEvents] = useState<string[]>([])
   const [applications, setApplications] = useState<EventApplication[]>([])
@@ -178,7 +180,9 @@ export default function MemberEventsPage() {
       ...(event.coHosts ?? []),
     ])
     const matchesCategory = categoryFilter === "all" || event.type === categoryFilter
-    return matchesSearch && matchesCategory
+    const hostName = event.hostName?.trim() || "PECAMP"
+    const matchesHost = hostFilter === "all" || hostName === hostFilter
+    return matchesSearch && matchesCategory && matchesHost
   })
 
   const upcomingEvents = filteredEvents
@@ -257,25 +261,21 @@ export default function MemberEventsPage() {
   }
 
   const handleRegister = async (eventId: string) => {
-    const previousRegistered = registeredEvents
-    const previousEvents = events
-    setRegisteredEvents((current) =>
-      current.includes(eventId) ? current : [...current, eventId]
-    )
-    setEvents((current) =>
-      current.map((event) =>
-        event.id === eventId ? { ...event, registered: event.registered + 1 } : event
-      )
-    )
-    toast.success("Successfully registered for the event!")
     try {
       const res = await fetch(`/api/member/events/${eventId}/register`, { method: "POST" })
       const data = await res.json()
       if (!res.ok) throw new Error(data.error ?? "Registration failed")
+      setRegisteredEvents((current) =>
+        current.includes(eventId) ? current : [...current, eventId]
+      )
+      setEvents((current) =>
+        current.map((event) =>
+          event.id === eventId ? { ...event, registered: event.registered + 1 } : event
+        )
+      )
+      toast.success("Successfully registered for the event!")
       await loadEvents()
     } catch (err) {
-      setRegisteredEvents(previousRegistered)
-      setEvents(previousEvents)
       toast.error(err instanceof Error ? err.message : "Registration failed")
     }
   }
@@ -316,6 +316,10 @@ export default function MemberEventsPage() {
       !newEventForm.capacity
     ) {
       toast.error("Please fill in all required fields (title, description, type, date, start time, end time, location, capacity)")
+      return
+    }
+    if (isPastDate(newEventForm.date)) {
+      toast.error("Event hosting cannot use a date that has already passed")
       return
     }
     const payload = {
@@ -569,7 +573,7 @@ export default function MemberEventsPage() {
               </div>
             )}
             <div className="flex items-center justify-between gap-2">
-              <StatusBadge status={event.status} />
+              <StatusBadge status={getEventDisplayStatus(event)} />
               <div className="flex flex-wrap items-center justify-end gap-2">
                 <Button variant="ghost" size="sm" className="shrink-0" asChild>
                   <Link href={`/member/events/${event.id}`}>View Details</Link>
@@ -710,6 +714,21 @@ export default function MemberEventsPage() {
                   <SelectItem value="webinar">Webinar</SelectItem>
                   <SelectItem value="social">Social</SelectItem>
                   <SelectItem value="other">Other</SelectItem>
+                </SelectContent>
+              </Select>
+              <Select value={hostFilter} onValueChange={setHostFilter}>
+                <SelectTrigger className="w-full sm:w-[180px]">
+                  <SelectValue placeholder="Host" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Hosts</SelectItem>
+                  {[...new Set(events.map((event) => event.hostName?.trim() || "PECAMP"))]
+                    .sort((a, b) => a.localeCompare(b))
+                    .map((host) => (
+                      <SelectItem key={host} value={host}>
+                        {host}
+                      </SelectItem>
+                    ))}
                 </SelectContent>
               </Select>
               <div className="flex gap-1 rounded-lg border border-border p-1">
@@ -939,9 +958,26 @@ export default function MemberEventsPage() {
                       {activity.date ? ` · ${formatIsoDate(activity.date)}` : ""}
                     </p>
                   </div>
-                  <Badge variant="outline" className="w-fit capitalize">
-                    {activity.status.replaceAll("_", " ")}
-                  </Badge>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Badge variant="outline" className="w-fit capitalize">
+                      {activity.status.replaceAll("_", " ")}
+                    </Badge>
+                    {activity.eventId ? (
+                      <Button variant="outline" size="sm" asChild>
+                        <Link href={`/member/events/${activity.eventId}`}>
+                          View Event History
+                        </Link>
+                      </Button>
+                    ) : (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setDefaultTab("past")}
+                      >
+                        View Event History
+                      </Button>
+                    )}
+                  </div>
                 </div>
               ))}
             </div>
@@ -1151,6 +1187,7 @@ export default function MemberEventsPage() {
               <Input
                 id="event-date"
                 type="date"
+                min={getTodayDateString()}
                 value={newEventForm.date}
                 onChange={(e) => setNewEventForm({ ...newEventForm, date: e.target.value })}
               />

@@ -14,6 +14,7 @@ export interface MessageDocument {
   content: string
   read: boolean
   starred: boolean
+  createdAt?: Date
 }
 
 const messageSchema = new Schema<MessageDocument>(

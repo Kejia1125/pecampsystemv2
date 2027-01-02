@@ -81,6 +81,7 @@ export function serializeForumReply(
     date: createdAt,
     likes: doc.likes ?? 0,
     liked: hasForumLike(doc.likedBy, viewerIds),
+    parentReplyId: doc.parentReplyId,
   }
 }
 

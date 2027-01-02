@@ -36,7 +36,7 @@ const MAX_FILE_SIZE = 5 * 1024 * 1024
 
 export default function RenewMembershipPage() {
   const router = useRouter()
-  const { profile, isLoading, error } = useMemberProfile()
+  const { profile, isLoading, error, refresh } = useMemberProfile()
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [proofFile, setProofFile] = useState<File | null>(null)
   const [paymentRemarks, setPaymentRemarks] = useState("")
@@ -99,6 +99,7 @@ export default function RenewMembershipPage() {
       }
 
       toast.success("Renewal submitted successfully")
+      await refresh()
       router.push(data.redirectUrl)
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed to submit renewal")

@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server"
+import { after, NextResponse } from "next/server"
 import { connectDB } from "@/lib/mongodb"
 import { MembershipApplicationModel } from "@/lib/models/membership-application"
 import { AdminUserModel } from "@/lib/models/admin-user"
@@ -122,9 +122,11 @@ export async function POST(request: Request) {
         { $unset: { resetTokenHash: 1, resetExpiresAt: 1, inviteTokenHash: 1, inviteExpiresAt: 1 } }
       )
 
-      await trySendEmail(
-        () => sendPasswordChangedEmail(admin.email, admin.name),
-        `password changed email for ${admin.email}`
+      after(() =>
+        trySendEmail(
+          () => sendPasswordChangedEmail(admin.email, admin.name),
+          `password changed email for ${admin.email}`
+        )
       )
 
       return NextResponse.json({
@@ -156,9 +158,11 @@ export async function POST(request: Request) {
       { $unset: { resetTokenHash: 1, resetExpiresAt: 1, inviteTokenHash: 1, inviteExpiresAt: 1 } }
     )
 
-    await trySendEmail(
-      () => sendPasswordChangedEmail(member.email, member.fullName),
-      `password changed email for ${member.email}`
+    after(() =>
+      trySendEmail(
+        () => sendPasswordChangedEmail(member.email, member.fullName),
+        `password changed email for ${member.email}`
+      )
     )
 
     return NextResponse.json({

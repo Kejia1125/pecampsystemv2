@@ -18,9 +18,11 @@ export function MemberProfileProvider({ children }: { children: React.ReactNode 
   const [payments, setPayments] = React.useState<MemberPaymentRecord[]>([])
   const [isLoading, setIsLoading] = React.useState(true)
   const [error, setError] = React.useState<string | null>(null)
+  const profileRef = React.useRef<MemberProfile | null>(null)
+  profileRef.current = profile
 
   const refresh = React.useCallback(async () => {
-    setIsLoading(true)
+    setIsLoading((current) => current || !profileRef.current)
     setError(null)
     try {
       const [profileRes, paymentsRes] = await Promise.all([

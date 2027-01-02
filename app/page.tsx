@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/dialog"
 import { Progress } from "@/components/ui/progress"
 import { StatusBadge } from "@/components/status-badge"
+import { getEventDisplayStatus } from "@/lib/event-schedule"
 import { SiteFooter, SiteHeader } from "@/components/site-chrome"
 import { isEventHistory } from "@/lib/event-history"
 import { eventTypeColors, formatEventDate, formatEventHostingLabel, formatEventTimeRange } from "@/lib/event-utils"
@@ -315,7 +316,7 @@ export default function HomePage() {
                     <div className="flex flex-1 flex-col p-5">
                       <div className="flex items-start justify-between gap-2">
                         <Badge className={eventTypeColors[event.type] ?? eventTypeColors.other}>{event.type}</Badge>
-                        <StatusBadge status={event.status} />
+                        <StatusBadge status={getEventDisplayStatus(event)} />
                       </div>
                       <h3 className="mt-3 line-clamp-2 min-h-[3.5rem] text-lg font-bold leading-7">{event.title}</h3>
                       <p className="mt-2 line-clamp-2 min-h-[2.5rem] text-sm text-[#495057] dark:text-muted-foreground">

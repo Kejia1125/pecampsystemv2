@@ -25,6 +25,7 @@ import {
   conversationMatchesSearch,
   isSentByCurrentUser,
   mergeMessageRecords,
+  conversationKey,
   normalizeParticipantId,
   replySubject,
 } from "@/lib/message-conversations"
@@ -56,6 +57,7 @@ function MemberMessagesPageContent() {
   const [isLoading, setIsLoading] = useState(true)
   const [searchQuery, setSearchQuery] = useState(() => searchParams.get("q") ?? "")
   const [selectedPartnerId, setSelectedPartnerId] = useState<string | null>(null)
+  const [selectedConversationId, setSelectedConversationId] = useState<string | null>(null)
   const [composeOpen, setComposeOpen] = useState(false)
   const [isSending, setIsSending] = useState(false)
   const [isReplying, setIsReplying] = useState(false)
@@ -110,6 +112,13 @@ function MemberMessagesPageContent() {
     }
   }, [loadMessages, loadRecipients])
 
+  useEffect(() => {
+    const to = searchParams.get("to")
+    if (!to) return
+    setComposeForm((prev) => ({ ...prev, toId: to }))
+    setComposeOpen(true)
+  }, [searchParams])
+
   const currentUserId =
     profile?.icPassport || sent[0]?.from || inbox[0]?.to || ""
   const conversations = buildMessageConversations(
@@ -121,10 +130,7 @@ function MemberMessagesPageContent() {
   )
   const selectedConversation =
     conversations.find(
-      (conversation) =>
-        selectedPartnerId !== null &&
-        normalizeParticipantId(conversation.partnerId) ===
-          normalizeParticipantId(selectedPartnerId)
+      (conversation) => conversation.conversationId === selectedConversationId
     ) ?? null
 
   const unreadCount = inbox.filter((m) => !m.read).length
@@ -138,8 +144,13 @@ function MemberMessagesPageContent() {
     )
   }
 
-  const handleSelectConversation = async (partnerId: string, messages: Message[]) => {
+  const handleSelectConversation = async (
+    partnerId: string,
+    messages: Message[],
+    conversationId?: string
+  ) => {
     setSelectedPartnerId(partnerId)
+    setSelectedConversationId(conversationId ?? conversationKey(partnerId, messages[0]?.subject ?? "Message"))
     const unreadReceived = messages.filter(
       (message) => !message.read && !isSentByCurrentUser(message, currentUserId)
     )
@@ -186,13 +197,13 @@ function MemberMessagesPageContent() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           toId: selectedConversation.partnerId,
-          subject: replySubject(selectedConversation.lastMessage.subject),
+          subject: replySubject(selectedConversation.topicSubject),
           content,
         }),
       })
       const data = await res.json()
       if (!res.ok) throw new Error(data.error ?? "Failed to send message")
-      await loadMessages()
+      setSent((prev) => [data, ...prev])
       return true
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed to send message")
@@ -212,6 +223,20 @@ function MemberMessagesPageContent() {
     setComposeForm({ toId: "", subject: "", content: "" })
     setComposeOpen(false)
     setSelectedPartnerId(payload.toId)
+    setSelectedConversationId(conversationKey(payload.toId, payload.subject))
+    const optimistic: Message = {
+      id: `temp-${Date.now()}`,
+      from: currentUserId,
+      fromName: profile?.fullName ?? "You",
+      to: payload.toId,
+      toName: recipients.find((item) => item.id === payload.toId)?.name ?? "Recipient",
+      subject: payload.subject,
+      content: payload.content,
+      date: new Date().toISOString(),
+      read: true,
+      starred: false,
+    }
+    setSent((prev) => [optimistic, ...prev])
     setIsSending(true)
     try {
       const res = await fetch("/api/member/messages", {
@@ -222,12 +247,30 @@ function MemberMessagesPageContent() {
       const data = await res.json()
       if (!res.ok) throw new Error(data.error ?? "Failed to send message")
 
-      setSent((prev) => [data, ...prev])
-      await loadMessages()
+      setSent((prev) => [data, ...prev.filter((item) => item.id !== optimistic.id)])
     } catch (err) {
+      setSent((prev) => prev.filter((item) => item.id !== optimistic.id))
       toast.error(err instanceof Error ? err.message : "Failed to send message")
     } finally {
       setIsSending(false)
+    }
+  }
+
+  const handleEditMessage = async (message: Message, content: string) => {
+    try {
+      const res = await fetch(`/api/member/messages/${message.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ content }),
+      })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error ?? "Failed to edit message")
+      updateMessage(data)
+      toast.success("Message updated")
+      return true
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to edit message")
+      return false
     }
   }
 
@@ -296,17 +339,26 @@ function MemberMessagesPageContent() {
           <MessageConversationPanel
             conversations={filteredConversations}
             selectedPartnerId={selectedPartnerId}
+            selectedConversationId={selectedConversationId}
             currentUserId={currentUserId}
             canReply={hasFullAccess}
             isSending={isReplying}
             emptyListLabel="No conversations found."
             emptyThreadLabel="Choose a conversation to view the messages."
             onSelectConversation={(conversation) =>
-              void handleSelectConversation(conversation.partnerId, conversation.messages)
+              void handleSelectConversation(
+                conversation.partnerId,
+                conversation.messages,
+                conversation.conversationId
+              )
             }
-            onBack={() => setSelectedPartnerId(null)}
+            onBack={() => {
+              setSelectedPartnerId(null)
+              setSelectedConversationId(null)
+            }}
             onSendReply={handleSendConversationReply}
             onToggleStar={(message) => void handleToggleStar(message)}
+            onEditMessage={handleEditMessage}
           />
         </CardContent>
       </Card>

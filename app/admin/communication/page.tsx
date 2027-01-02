@@ -34,6 +34,7 @@ import {
   getForumInitials,
   getForumLastActivity,
 } from "@/lib/forum-display"
+import { isWithinEditWindow } from "@/lib/edit-window"
 import {
   Dialog,
   DialogClose,
@@ -51,7 +52,12 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { cn } from "@/lib/utils"
-import { isAnnouncementHighlighted } from "@/lib/announcement-display"
+import {
+  compareAnnouncementsByTimeSort,
+  isAnnouncementHighlighted,
+  type AnnouncementTimeSort,
+} from "@/lib/announcement-display"
+import { orderForumReplies } from "@/lib/forum-display"
 import type {
   Announcement,
   AnnouncementPriority,
@@ -179,6 +185,7 @@ export default function AdminCommunicationPage() {
   const [sent, setSent] = React.useState<Message[]>([])
   const [recipients, setRecipients] = React.useState<Recipient[]>([])
   const [searchTerm, setSearchTerm] = React.useState("")
+  const [announcementSort, setAnnouncementSort] = React.useState<AnnouncementTimeSort>("default")
   const [activeTab, setActiveTab] = React.useState("announcements")
   const [isLoading, setIsLoading] = React.useState(true)
   const [dialogOpen, setDialogOpen] = React.useState(false)
@@ -190,6 +197,7 @@ export default function AdminCommunicationPage() {
   const [composeForm, setComposeForm] = React.useState(emptyComposeForm)
   const [isSending, setIsSending] = React.useState(false)
   const [selectedPartnerId, setSelectedPartnerId] = React.useState<string | null>(null)
+  const [selectedConversationId, setSelectedConversationId] = React.useState<string | null>(null)
   const [isReplying, setIsReplying] = React.useState(false)
   const [selectedThread, setSelectedThread] = React.useState<ForumPost | null>(null)
   const [threadReply, setThreadReply] = React.useState("")
@@ -266,14 +274,16 @@ export default function AdminCommunicationPage() {
   const scheduledCount = announcements.filter((a) => a.status === "scheduled").length
   const unreadCount = inbox.filter((message) => !message.read).length
 
-  const filteredAnnouncements = announcements.filter((item) =>
-    matchesSearchQuery(searchTerm, [
-      item.title,
-      item.content,
-      item.category,
-      item.author,
-    ])
-  )
+  const filteredAnnouncements = announcements
+    .filter((item) =>
+      matchesSearchQuery(searchTerm, [
+        item.title,
+        item.content,
+        item.category,
+        item.author,
+      ])
+    )
+    .sort((a, b) => compareAnnouncementsByTimeSort(a, b, announcementSort))
 
   const filteredForumThreads = forumThreads
     .filter((thread) =>
@@ -493,9 +503,8 @@ export default function AdminCommunicationPage() {
   const handleSendConversationReply = async (content: string) => {
     const conversation = conversations.find(
       (item) =>
-        selectedPartnerId !== null &&
-        normalizeParticipantId(item.partnerId) ===
-          normalizeParticipantId(selectedPartnerId)
+        selectedConversationId !== null &&
+        item.conversationId === selectedConversationId
     )
     if (!conversation) return false
 
@@ -506,7 +515,7 @@ export default function AdminCommunicationPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           toId: conversation.partnerId,
-          subject: replySubject(conversation.lastMessage.subject),
+          subject: replySubject(conversation.topicSubject),
           content,
           sendMessage: true,
           sendEmail: false,
@@ -777,6 +786,7 @@ export default function AdminCommunicationPage() {
               size="icon"
               className="h-8 w-8 text-muted-foreground"
               onClick={() => openEditDialog(announcement)}
+              disabled={!isWithinEditWindow(announcement.createdAt)}
             >
               <Pencil className="h-4 w-4" />
             </Button>
@@ -856,6 +866,7 @@ export default function AdminCommunicationPage() {
           <CardHeader>
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
               <CardTitle>Communication Records</CardTitle>
+              <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
               <SearchBar
             value={searchTerm}
                 onChange={setSearchTerm}
@@ -868,6 +879,22 @@ export default function AdminCommunicationPage() {
                 }
                 className="sm:w-[360px]"
           />
+              {activeTab === "announcements" ? (
+                <Select
+                  value={announcementSort}
+                  onValueChange={(value) => setAnnouncementSort(value as AnnouncementTimeSort)}
+                >
+                  <SelectTrigger className="w-full sm:w-[170px]">
+                    <SelectValue placeholder="Sort" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="default">Priority first</SelectItem>
+                    <SelectItem value="nearest">Time nearest</SelectItem>
+                    <SelectItem value="oldest">Time oldest</SelectItem>
+                  </SelectContent>
+                </Select>
+              ) : null}
+              </div>
         </div>
           </CardHeader>
           <CardContent className="space-y-4">
@@ -1012,8 +1039,12 @@ export default function AdminCommunicationPage() {
                       <p className="whitespace-pre-wrap leading-relaxed">{selectedThread.content}</p>
                     </div>
                   </article>
-                  {selectedThread.replies.map((reply, index) => (
-                    <article key={reply.id} className="flex gap-4 p-5">
+                  {orderForumReplies(selectedThread.replies).map((reply, index) => (
+                    <article
+                      key={reply.id}
+                      className="flex gap-4 p-5"
+                      style={reply.depth > 0 ? { paddingLeft: `${1.25 + reply.depth * 1.5}rem` } : undefined}
+                    >
                       <Avatar className="h-11 w-11">
                         <AvatarFallback>{getForumInitials(reply.authorName)}</AvatarFallback>
                       </Avatar>
@@ -1144,15 +1175,20 @@ export default function AdminCommunicationPage() {
               <MessageConversationPanel
                 conversations={filteredConversations}
                 selectedPartnerId={selectedPartnerId}
+                selectedConversationId={selectedConversationId}
                 currentUserId={ADMIN_CONVERSATION_ID}
                 canReply
                 isSending={isReplying}
                 emptyListLabel="No conversations yet."
                 emptyThreadLabel="Choose a member to view the conversation."
-                onSelectConversation={(conversation) =>
+                onSelectConversation={(conversation) => {
+                  setSelectedConversationId(conversation.conversationId)
                   void handleSelectConversation(conversation.partnerId, conversation.messages)
-                }
-                onBack={() => setSelectedPartnerId(null)}
+                }}
+                onBack={() => {
+                  setSelectedPartnerId(null)
+                  setSelectedConversationId(null)
+                }}
                 onSendReply={handleSendConversationReply}
               />
             )}
@@ -1188,6 +1224,7 @@ export default function AdminCommunicationPage() {
                     openEditDialog(readingAnnouncement)
                     setReadingAnnouncement(null)
                   }}
+                  disabled={!isWithinEditWindow(readingAnnouncement.createdAt)}
                 >
                   Edit
                 </Button>

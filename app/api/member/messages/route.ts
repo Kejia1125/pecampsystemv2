@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server"
+import { after, NextResponse } from "next/server"
 import { connectDB } from "@/lib/mongodb"
 import { MessageModel } from "@/lib/models/message"
 import { MembershipApplicationModel } from "@/lib/models/membership-application"
@@ -145,22 +145,23 @@ export async function POST(request: Request) {
       starred: false,
     })
 
-    if (toRole === "member") {
-      await createMemberNotification({
-        icPassport: storedToId,
-        type: "new_message",
-        title: "New message",
-        message: `${sender.fullName} sent you a message: ${subject.trim()}`,
-        href: "/member/messages",
-        referenceId: message.messageId,
-      })
-    } else {
-      await createAdminMessageNotification({
+    after(() => {
+      if (toRole === "member") {
+        return createMemberNotification({
+          icPassport: storedToId,
+          type: "new_message",
+          title: "New message",
+          message: `${sender.fullName} sent you a message: ${subject.trim()}`,
+          href: "/member/messages",
+          referenceId: message.messageId,
+        })
+      }
+      return createAdminMessageNotification({
         messageId: message.messageId,
         memberName: sender.fullName,
         subject: subject.trim(),
       })
-    }
+    })
 
     return NextResponse.json(serializeMessage(message), { status: 201 })
   } catch (error) {

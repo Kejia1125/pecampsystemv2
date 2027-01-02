@@ -15,6 +15,7 @@ import {
   formatEventTimeRange,
 } from "@/lib/event-utils"
 import type { Event } from "@/lib/types"
+import { getEventDisplayStatus } from "@/lib/event-schedule"
 
 function FactTile({
   icon: Icon,
@@ -71,7 +72,7 @@ export function EventDetailsView({
             <Badge className="border-white/20 bg-white/15 capitalize text-white hover:bg-white/15">
               {event.type}
             </Badge>
-            <StatusBadge status={event.status} className="border-white/20 bg-white/15 text-white" />
+            <StatusBadge status={getEventDisplayStatus(event)} className="border-white/20 bg-white/15 text-white" />
             {extraBadges}
           </div>
           <h1 className="mt-4 text-3xl font-bold tracking-tight sm:text-4xl">{event.title}</h1>

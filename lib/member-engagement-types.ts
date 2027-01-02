@@ -13,6 +13,7 @@ export type MemberActivityRecord = {
   title: string
   status: string
   date: string
+  eventId?: string
 }
 
 export type MemberEngagementRecord = {

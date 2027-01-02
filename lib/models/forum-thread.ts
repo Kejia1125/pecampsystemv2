@@ -17,6 +17,7 @@ export interface ForumThreadDocument {
   isPinned: boolean
   isLocked: boolean
   status: ForumThreadStatus
+  createdAt?: Date
 }
 
 const forumThreadSchema = new Schema<ForumThreadDocument>(

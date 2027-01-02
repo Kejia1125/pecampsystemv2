@@ -60,6 +60,8 @@ import type { Event, EventType } from "@/lib/types"
 import { SearchBar } from "@/components/search-bar"
 import { matchesSearchQuery } from "@/lib/member-search"
 import { isEventHistory } from "@/lib/event-history"
+import { getEventDisplayStatus } from "@/lib/event-schedule"
+import { getTodayDateString, isPastDate } from "@/lib/date-format"
 import {
   EventParticipationTable,
   type EventParticipationRecord,
@@ -398,6 +400,15 @@ export default function AdminEventsPage() {
       toast.error("Please fill in all required fields")
       return
     }
+    const editingEvent = events.find((event) => event.id === editingEventId)
+    if (
+      (editForm.date !== editingEvent?.date && isPastDate(editForm.date)) ||
+      ((editForm.endDate || editForm.date) !== (editingEvent?.endDate || editingEvent?.date) &&
+        isPastDate(editForm.endDate || editForm.date))
+    ) {
+      toast.error("Event hosting cannot use a date that has already passed")
+      return
+    }
 
     const eventId = editingEventId
     const payload = {
@@ -530,6 +541,10 @@ export default function AdminEventsPage() {
       toast.error("Please fill in all required fields (title, description, type, date, start time, end time, location, capacity)")
       return
     }
+    if (isPastDate(createForm.date) || isPastDate(createForm.endDate || createForm.date)) {
+      toast.error("Event hosting cannot use a date that has already passed")
+      return
+    }
     const payload = {
       title: createForm.title,
       description: createForm.description,
@@ -656,6 +671,7 @@ export default function AdminEventsPage() {
                 <Input
                   id="date"
                   type="date"
+                  min={getTodayDateString()}
                   value={createForm.date}
                   onChange={(e) => setCreateForm({ ...createForm, date: e.target.value })}
                 />
@@ -971,6 +987,7 @@ export default function AdminEventsPage() {
               <Input
                 id="edit-date"
                 type="date"
+                min={getTodayDateString()}
                 value={editForm.date}
                 onChange={(e) => setEditForm({ ...editForm, date: e.target.value })}
               />
@@ -1376,7 +1393,7 @@ function EventCard({
             )}
           </div>
           <div className="flex items-center justify-between gap-2">
-            <StatusBadge status={event.status} />
+            <StatusBadge status={getEventDisplayStatus(event)} />
             <Button variant="ghost" size="sm" className="shrink-0" onClick={onViewDetails}>
               View Details
             </Button>
