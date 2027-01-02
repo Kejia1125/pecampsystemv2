@@ -26,7 +26,6 @@ import {
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -784,16 +783,16 @@ export function AdminCertificatesPageContent() {
           }
         }}
       >
-        <DialogContent className="max-h-[90vh] max-w-4xl overflow-y-auto">
+        <DialogContent
+          className="max-h-[90vh] max-w-4xl overflow-y-auto"
+          aria-describedby={undefined}
+        >
           <DialogHeader>
             <DialogTitle>
               {selectedMember?.certificateIssued
                 ? "Edit member certificate"
                 : "Review certificate before issuing"}
             </DialogTitle>
-            <DialogDescription>
-              The certificate shows the member number, such as (M018).
-            </DialogDescription>
           </DialogHeader>
           {previewData && (
             <div className="space-y-4">
