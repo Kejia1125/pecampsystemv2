@@ -792,7 +792,7 @@ export function AdminCertificatesPageContent() {
                 : "Review certificate before issuing"}
             </DialogTitle>
             <DialogDescription>
-              The certificate shows the member number, such as (M018). The certificate ID uses the format PECAMP-2026-M018.
+              The certificate shows the member number, such as (M018).
             </DialogDescription>
           </DialogHeader>
           {previewData && (

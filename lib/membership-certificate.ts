@@ -117,7 +117,6 @@ const CERTIFICATE_FONTS = {
   certify: 'italic 69px "Times New Roman", Times, serif',
   name: "bold 81px Arial, Helvetica, sans-serif",
   memberId: "bold 83px Arial, Helvetica, sans-serif",
-  certificateId: "42px Arial, Helvetica, sans-serif",
   society: "69px Calibri, Carlito, sans-serif",
   signatoryName: 'bold 50px "Times New Roman", Times, serif',
   signatoryRole: '47px "Times New Roman", Times, serif',
@@ -135,7 +134,6 @@ function ensureCertificateFonts() {
         document.fonts.load(CERTIFICATE_FONTS.certify),
         document.fonts.load(CERTIFICATE_FONTS.name),
         document.fonts.load(CERTIFICATE_FONTS.memberId),
-        document.fonts.load(CERTIFICATE_FONTS.certificateId),
         document.fonts.load(CERTIFICATE_FONTS.society),
         document.fonts.load(CERTIFICATE_FONTS.signatoryName),
         document.fonts.load(CERTIFICATE_FONTS.signatoryRole),
@@ -251,15 +249,6 @@ export async function renderMembershipCertificateCanvas(
   drawCentered(ctx, data.memberName.toUpperCase(), centerX, 935, 1600)
   ctx.font = CERTIFICATE_FONTS.memberId
   drawCentered(ctx, `(${data.memberId})`, centerX, 1058, 1600)
-  ctx.fillStyle = "#4b5563"
-  ctx.font = CERTIFICATE_FONTS.certificateId
-  drawCentered(
-    ctx,
-    `Certificate ID: ${data.certificateNumber || data.memberId}`,
-    centerX,
-    1146,
-    1600
-  )
 
   if (
     redrawMasterText ||
