@@ -1815,7 +1815,7 @@ function AdminMembersPageContent() {
               </div>
               <div>
                 <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                  Annual fee payment history
+                  Payment
                 </p>
                 {paymentHistoryLoading ? (
                   <p className="text-sm text-muted-foreground">

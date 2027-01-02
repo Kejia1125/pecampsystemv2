@@ -16,7 +16,7 @@ import {
 const adminNavItems: NavItem[] = [
   { title: "Dashboard", href: "/admin/dashboard", icon: LayoutDashboard },
   { title: "Members", href: "/admin/members", icon: Users },
-  { title: "Payment History", href: "/admin/payments", icon: CreditCard },
+  { title: "Payment", href: "/admin/payments", icon: CreditCard },
   { title: "Events", href: "/admin/events", icon: Calendar },
   { title: "Communication", href: "/admin/communication", icon: Megaphone },
   { title: "Reports", href: "/admin/reports", icon: FileText },

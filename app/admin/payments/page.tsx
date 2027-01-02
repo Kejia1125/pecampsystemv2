@@ -344,7 +344,7 @@ export default function PaymentMonitoringPage() {
     <div className="space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <h1 className="text-3xl font-bold tracking-tight">
-          Annual Fee Payment History
+          Payment
         </h1>
         <Button variant="outline" onClick={() => setTemplateOpen(true)}>
           Edit receipt template
@@ -368,7 +368,7 @@ export default function PaymentMonitoringPage() {
       <Card>
         <CardHeader>
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <CardTitle>All member annual fee payments</CardTitle>
+            <CardTitle>All payment history</CardTitle>
             <div className="flex flex-col gap-2 sm:flex-row">
               <SearchBar
                 value={searchTerm}
