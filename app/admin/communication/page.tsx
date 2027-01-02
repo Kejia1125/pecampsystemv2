@@ -1177,6 +1177,7 @@ export default function AdminCommunicationPage() {
                 selectedPartnerId={selectedPartnerId}
                 selectedConversationId={selectedConversationId}
                 currentUserId={ADMIN_CONVERSATION_ID}
+                viewerRole="admin"
                 canReply
                 isSending={isReplying}
                 emptyListLabel="No conversations yet."

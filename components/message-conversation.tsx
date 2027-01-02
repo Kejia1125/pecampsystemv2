@@ -5,15 +5,32 @@ import { ArrowLeft, Mail, Send, Star } from "lucide-react"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
 import { Textarea } from "@/components/ui/textarea"
 import { cn } from "@/lib/utils"
 import { formatIsoDate, formatIsoDateTime } from "@/lib/date-format"
 import type { Message } from "@/lib/types"
 import {
+  ADMIN_CONVERSATION_ID,
   isSentByCurrentUser,
   normalizeParticipantId,
   type MessageConversation,
 } from "@/lib/message-conversations"
+
+type ViewedProfile = {
+  fullName: string
+  membershipLabel?: string
+  company?: string
+  occupation?: string
+  memberId?: string | null
+  email?: string
+  phone?: string
+}
 
 function getInitials(name: string) {
   return name
@@ -45,6 +62,7 @@ type MessageConversationPanelProps = {
   selectedPartnerId: string | null
   selectedConversationId?: string | null
   currentUserId: string
+  viewerRole?: "member" | "admin"
   canReply: boolean
   isSending?: boolean
   emptyListLabel?: string
@@ -61,6 +79,7 @@ export function MessageConversationPanel({
   selectedPartnerId,
   selectedConversationId,
   currentUserId,
+  viewerRole = "member",
   canReply,
   isSending = false,
   emptyListLabel = "No conversations yet.",
@@ -74,6 +93,10 @@ export function MessageConversationPanel({
   const [reply, setReply] = useState("")
   const [editingId, setEditingId] = useState<string | null>(null)
   const [editingContent, setEditingContent] = useState("")
+  const [profileOpen, setProfileOpen] = useState(false)
+  const [profileLoading, setProfileLoading] = useState(false)
+  const [profileError, setProfileError] = useState<string | null>(null)
+  const [viewedProfile, setViewedProfile] = useState<ViewedProfile | null>(null)
   const threadEndRef = useRef<HTMLDivElement>(null)
   const selectedKey = selectedConversationId ?? selectedPartnerId
   const selectedConversation =
@@ -97,6 +120,46 @@ export function MessageConversationPanel({
     if (!onSendReply || !reply.trim() || isSending) return
     const sent = await onSendReply(reply.trim())
     if (sent) setReply("")
+  }
+
+  const openPartnerProfile = async (conversation: MessageConversation) => {
+    const partnerId = conversation.partnerIcPassport || conversation.partnerId
+    setProfileOpen(true)
+    setProfileError(null)
+    setViewedProfile(null)
+
+    if (normalizeParticipantId(partnerId) === ADMIN_CONVERSATION_ID) {
+      setViewedProfile({
+        fullName: conversation.partnerName || "PECAMP Admin",
+        membershipLabel: "Administrator",
+        company: "PECAMP",
+      })
+      return
+    }
+
+    setProfileLoading(true)
+    try {
+      const endpoint =
+        viewerRole === "admin"
+          ? `/api/admin/members/${encodeURIComponent(partnerId)}`
+          : `/api/member/members/${encodeURIComponent(partnerId)}`
+      const res = await fetch(endpoint, { credentials: "include" })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error ?? "Failed to load profile")
+      setViewedProfile({
+        fullName: data.fullName || conversation.partnerName,
+        membershipLabel: data.membershipLabel,
+        company: data.company || data.university || "",
+        occupation: data.occupation || "",
+        memberId: data.memberId ?? null,
+        email: viewerRole === "admin" ? data.email : undefined,
+        phone: viewerRole === "admin" ? data.phone : undefined,
+      })
+    } catch (err) {
+      setProfileError(err instanceof Error ? err.message : "Failed to load profile")
+    } finally {
+      setProfileLoading(false)
+    }
   }
 
   return (
@@ -129,22 +192,31 @@ export function MessageConversationPanel({
                 : ""
 
               return (
-                <button
+                <div
                   key={conversation.conversationId}
-                  type="button"
-                  onClick={() => onSelectConversation(conversation)}
                   className={cn(
                     "flex w-full items-start gap-3 border-b px-4 py-3 text-left transition-colors hover:bg-muted/50",
                     isSelected && "bg-muted",
                     conversation.unreadCount > 0 && "bg-primary/5"
                   )}
                 >
-                  <Avatar className="h-10 w-10">
-                    <AvatarFallback className="text-xs">
-                      {getInitials(conversation.partnerName)}
-                    </AvatarFallback>
-                  </Avatar>
-                  <div className="min-w-0 flex-1">
+                  <button
+                    type="button"
+                    className="rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    aria-label={`View ${conversation.partnerName}'s profile`}
+                    onClick={() => void openPartnerProfile(conversation)}
+                  >
+                    <Avatar className="h-10 w-10">
+                      <AvatarFallback className="text-xs">
+                        {getInitials(conversation.partnerName)}
+                      </AvatarFallback>
+                    </Avatar>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onSelectConversation(conversation)}
+                    className="min-w-0 flex-1 text-left"
+                  >
                     <div className="flex items-center justify-between gap-2">
                       <p
                         className={cn(
@@ -160,20 +232,17 @@ export function MessageConversationPanel({
                         {formatConversationTime(conversation.lastMessage.date)}
                       </span>
                     </div>
-                    <p className="truncate text-xs text-muted-foreground">
-                      {conversation.topicSubject}
-                    </p>
                     <p className="truncate text-sm text-muted-foreground">
                       {previewPrefix}
                       {conversation.lastMessage.content}
                     </p>
-                  </div>
+                  </button>
                   {conversation.unreadCount > 0 && (
                     <Badge className="mt-1 h-5 min-w-5 justify-center px-1.5">
                       {conversation.unreadCount}
                     </Badge>
                   )}
-                </button>
+                </div>
               )
             })}
           </div>
@@ -195,17 +264,21 @@ export function MessageConversationPanel({
                   Back
                 </Button>
               ) : null}
-              <Avatar className="h-9 w-9">
-                <AvatarFallback className="text-xs">
-                  {getInitials(selectedConversation.partnerName)}
-                </AvatarFallback>
-              </Avatar>
+              <button
+                type="button"
+                className="rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                aria-label={`View ${selectedConversation.partnerName}'s profile`}
+                onClick={() => void openPartnerProfile(selectedConversation)}
+              >
+                <Avatar className="h-9 w-9">
+                  <AvatarFallback className="text-xs">
+                    {getInitials(selectedConversation.partnerName)}
+                  </AvatarFallback>
+                </Avatar>
+              </button>
               <div className="min-w-0">
                 <p className="truncate font-semibold">
                   {selectedConversation.partnerName}
-                </p>
-                <p className="truncate text-xs text-muted-foreground">
-                  {selectedConversation.topicSubject}
                 </p>
               </div>
             </div>
@@ -358,6 +431,61 @@ export function MessageConversationPanel({
           </div>
         )}
       </div>
+
+      <Dialog open={profileOpen} onOpenChange={setProfileOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Profile</DialogTitle>
+          </DialogHeader>
+          {profileLoading ? (
+            <p className="text-sm text-muted-foreground">Loading profile...</p>
+          ) : profileError ? (
+            <p className="text-sm text-muted-foreground">{profileError}</p>
+          ) : viewedProfile ? (
+            <div className="space-y-4">
+              <div className="flex items-center gap-3">
+                <Avatar className="h-14 w-14">
+                  <AvatarFallback>{getInitials(viewedProfile.fullName)}</AvatarFallback>
+                </Avatar>
+                <div>
+                  <p className="text-lg font-semibold">{viewedProfile.fullName}</p>
+                  {viewedProfile.membershipLabel ? (
+                    <p className="text-sm text-muted-foreground">
+                      {viewedProfile.membershipLabel}
+                    </p>
+                  ) : null}
+                </div>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="rounded-lg border p-3">
+                  <p className="text-sm text-muted-foreground">Organisation</p>
+                  <p className="mt-1 font-medium">{viewedProfile.company || "—"}</p>
+                </div>
+                <div className="rounded-lg border p-3">
+                  <p className="text-sm text-muted-foreground">Occupation</p>
+                  <p className="mt-1 font-medium">{viewedProfile.occupation || "—"}</p>
+                </div>
+                <div className="rounded-lg border p-3">
+                  <p className="text-sm text-muted-foreground">Member ID</p>
+                  <p className="mt-1 font-medium">{viewedProfile.memberId || "—"}</p>
+                </div>
+                {viewedProfile.email ? (
+                  <div className="rounded-lg border p-3">
+                    <p className="text-sm text-muted-foreground">Email</p>
+                    <p className="mt-1 font-medium break-all">{viewedProfile.email}</p>
+                  </div>
+                ) : null}
+                {viewedProfile.phone ? (
+                  <div className="rounded-lg border p-3">
+                    <p className="text-sm text-muted-foreground">Phone</p>
+                    <p className="mt-1 font-medium">{viewedProfile.phone}</p>
+                  </div>
+                ) : null}
+              </div>
+            </div>
+          ) : null}
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

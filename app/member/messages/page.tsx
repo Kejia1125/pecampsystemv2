@@ -341,6 +341,7 @@ function MemberMessagesPageContent() {
             selectedPartnerId={selectedPartnerId}
             selectedConversationId={selectedConversationId}
             currentUserId={currentUserId}
+            viewerRole="member"
             canReply={hasFullAccess}
             isSending={isReplying}
             emptyListLabel="No conversations found."

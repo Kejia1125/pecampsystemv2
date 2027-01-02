@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server"
 import { connectDB } from "@/lib/mongodb"
 import { MembershipApplicationModel } from "@/lib/models/membership-application"
+import { normalizeIcPassport } from "@/lib/auth"
 import { getMembershipLabel } from "@/lib/membership-config"
 import { formatPaymentStatus, formatApprovalStatus } from "@/lib/payment-config"
 import {
@@ -103,9 +104,21 @@ export async function GET(
     if (denied) return denied
 
     const { id } = await params
+    const decoded = decodeURIComponent(id)
     await connectDB()
 
-    const application = await MembershipApplicationModel.findById(id)
+    const application =
+      (/^[a-f\d]{24}$/i.test(decoded)
+        ? await MembershipApplicationModel.findById(decoded)
+        : null) ??
+      (await MembershipApplicationModel.findOne({
+        $or: [
+          { icPassport: decoded },
+          { icPassport: normalizeIcPassport(decoded) },
+          { memberId: decoded },
+          { applicationId: decoded },
+        ],
+      }))
     if (!application) {
       return NextResponse.json({ error: "Member not found" }, { status: 404 })
     }
