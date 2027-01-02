@@ -8,6 +8,7 @@ import type { EventStatus, EventType } from "@/lib/types"
 import { denyUnlessAdmin } from "@/lib/admin-auth"
 import { isPastDate } from "@/lib/date-format"
 import { cancelEventRecord } from "@/lib/event-cancel"
+import { getPendingEventUpdate, rejectPendingEventUpdates, serializeEventUpdateRequest } from "@/lib/event-update"
 
 type RouteContext = { params: Promise<{ eventId: string }> }
 
@@ -24,7 +25,13 @@ export async function GET(_request: Request, context: RouteContext) {
       return NextResponse.json({ error: "Event not found" }, { status: 404 })
     }
 
-    return NextResponse.json(serializeEvent(event))
+    const pendingUpdate = await getPendingEventUpdate(eventId)
+    return NextResponse.json({
+      ...serializeEvent(event),
+      pendingUpdate: pendingUpdate
+        ? serializeEventUpdateRequest(pendingUpdate)
+        : null,
+    })
   } catch (error) {
     const message = error instanceof Error ? error.message : "Failed to load event"
     return NextResponse.json({ error: message }, { status: 500 })
@@ -107,6 +114,7 @@ export async function PATCH(request: Request, context: RouteContext) {
     }
 
     await event.save()
+    await rejectPendingEventUpdates(event.eventId, "Superseded by admin update")
     return NextResponse.json(serializeEvent(event))
   } catch (error) {
     const message = error instanceof Error ? error.message : "Failed to update event"

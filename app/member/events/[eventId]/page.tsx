@@ -3,12 +3,21 @@
 import { useCallback, useEffect, useState } from "react"
 import Link from "next/link"
 import { useParams } from "next/navigation"
-import { CheckCircle2, HandHeart, Mic } from "lucide-react"
+import { CheckCircle2, Edit, HandHeart, Mic } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { Checkbox } from "@/components/ui/checkbox"
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { Textarea } from "@/components/ui/textarea"
 import {
   Select,
   SelectContent,
@@ -16,6 +25,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import { Textarea } from "@/components/ui/textarea"
 import { LoadingState } from "@/components/loading-state"
 import { EventDetailsSection, EventDetailsView } from "@/components/event-details-view"
 import {
@@ -25,10 +35,67 @@ import {
 import { useMemberProfile } from "@/components/member-profile-provider"
 import { isEventHistory } from "@/lib/event-history"
 import { getTodayDateString, isPastDate } from "@/lib/date-format"
-import { isEventHostedByMember } from "@/lib/event-utils"
+import { isEventHostedByMember, toTimeInputValue } from "@/lib/event-utils"
 import { ConfirmDialog } from "@/components/confirm-dialog"
-import type { Event } from "@/lib/types"
+import type { Event, EventType } from "@/lib/types"
 import { toast } from "sonner"
+
+type EventFormState = {
+  title: string
+  description: string
+  type: EventType | ""
+  capacity: string
+  date: string
+  endDate: string
+  time: string
+  endTime: string
+  location: string
+  recruitSpeakers: boolean
+  recruitVolunteers: boolean
+}
+
+type PendingEventUpdate = {
+  id: string
+  status: string
+  title: string
+  description: string
+  type: string
+  date: string
+  time: string
+  endTime: string
+  location: string
+  capacity: number
+  recruitSpeakers: boolean
+  recruitVolunteers: boolean
+  submittedAt: string
+}
+
+const emptyEventForm = (): EventFormState => ({
+  title: "",
+  description: "",
+  type: "",
+  capacity: "",
+  date: "",
+  endDate: "",
+  time: "",
+  endTime: "",
+  location: "",
+  recruitSpeakers: false,
+  recruitVolunteers: false,
+})
+
+function isEventFormComplete(form: EventFormState) {
+  return Boolean(
+    form.title.trim() &&
+      form.description.trim() &&
+      form.type &&
+      form.date &&
+      form.time.trim() &&
+      form.endTime.trim() &&
+      form.location.trim() &&
+      form.capacity
+  )
+}
 
 export default function MemberEventDetailsPage() {
   const params = useParams<{ eventId: string }>()
@@ -38,22 +105,14 @@ export default function MemberEventDetailsPage() {
   const [event, setEvent] = useState<Event | null>(null)
   const [registered, setRegistered] = useState(false)
   const [applications, setApplications] = useState<MemberEventApplication[]>([])
+  const [pendingUpdate, setPendingUpdate] = useState<PendingEventUpdate | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [isSaving, setIsSaving] = useState(false)
   const [cancelOpen, setCancelOpen] = useState(false)
   const [isCancelling, setIsCancelling] = useState(false)
-  const [editForm, setEditForm] = useState({
-    title: "",
-    description: "",
-    date: "",
-    endDate: "",
-    time: "",
-    endTime: "",
-    location: "",
-    notifyMethod: "none",
-    notifyMessage: "",
-  })
+  const [editDialogOpen, setEditDialogOpen] = useState(false)
+  const [editForm, setEditForm] = useState<EventFormState>(emptyEventForm())
 
   const loadEvent = useCallback(async () => {
     try {
@@ -61,19 +120,9 @@ export default function MemberEventDetailsPage() {
       const data = await res.json()
       if (!res.ok) throw new Error(data.error ?? "Failed to load event")
       setEvent(data.event)
-      setEditForm({
-        title: data.event.title ?? "",
-        description: data.event.description ?? "",
-        date: data.event.date ?? "",
-        endDate: data.event.endDate ?? "",
-        time: data.event.time ?? "",
-        endTime: data.event.endTime ?? "",
-        location: data.event.location ?? "",
-        notifyMethod: "none",
-        notifyMessage: "",
-      })
       setRegistered(Boolean(data.registered))
       setApplications(Array.isArray(data.applications) ? data.applications : [])
+      setPendingUpdate(data.pendingUpdate ?? null)
       setError(null)
     } catch (err) {
       setEvent(null)
@@ -144,6 +193,23 @@ export default function MemberEventDetailsPage() {
   const isHost = isEventHostedByMember(event, profile)
   const canHostManage = isHost && hasFullAccess && !isEventHistory(event)
 
+  const openEditDialog = () => {
+    setEditForm({
+      title: pendingUpdate?.title ?? event.title,
+      description: pendingUpdate?.description ?? event.description,
+      type: (pendingUpdate?.type as EventType | undefined) ?? event.type,
+      capacity: String(pendingUpdate?.capacity ?? event.capacity),
+      date: pendingUpdate?.date ?? event.date,
+      endDate: event.endDate || event.date,
+      time: toTimeInputValue(pendingUpdate?.time ?? event.time),
+      endTime: toTimeInputValue(pendingUpdate?.endTime ?? event.endTime),
+      location: pendingUpdate?.location ?? event.location,
+      recruitSpeakers: pendingUpdate?.recruitSpeakers ?? event.recruitSpeakers,
+      recruitVolunteers: pendingUpdate?.recruitVolunteers ?? event.recruitVolunteers,
+    })
+    setEditDialogOpen(true)
+  }
+
   const handleCancelHostedEvent = async () => {
     if (!event) return
     const previous = event
@@ -169,7 +235,10 @@ export default function MemberEventDetailsPage() {
   }
 
   const handleSaveHostedEvent = async () => {
-    if (!event) return
+    if (!event || !isEventFormComplete(editForm)) {
+      toast.error("Please fill in all required fields")
+      return
+    }
     if (
       (editForm.date !== event.date && isPastDate(editForm.date)) ||
       (editForm.endDate !== event.endDate && isPastDate(editForm.endDate))
@@ -182,14 +251,27 @@ export default function MemberEventDetailsPage() {
       const res = await fetch(`/api/member/events/${event.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(editForm),
+        body: JSON.stringify({
+          title: editForm.title,
+          description: editForm.description,
+          type: editForm.type,
+          date: editForm.date,
+          endDate: editForm.endDate || editForm.date,
+          time: editForm.time,
+          endTime: editForm.endTime,
+          location: editForm.location,
+          capacity: Number(editForm.capacity),
+          recruitSpeakers: editForm.recruitSpeakers,
+          recruitVolunteers: editForm.recruitVolunteers,
+        }),
       })
       const data = await res.json()
-      if (!res.ok) throw new Error(data.error ?? "Failed to update event")
-      setEvent(data.event)
-      toast.success("Event details updated")
+      if (!res.ok) throw new Error(data.error ?? "Failed to submit event changes")
+      setEditDialogOpen(false)
+      await loadEvent()
+      toast.success("Event changes submitted for admin approval")
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to update event")
+      toast.error(err instanceof Error ? err.message : "Failed to submit event changes")
     } finally {
       setIsSaving(false)
     }
@@ -205,6 +287,11 @@ export default function MemberEventDetailsPage() {
             {isHost ? (
               <Badge className="border-white/20 bg-white/15 text-white hover:bg-white/15">
                 Hosted by you
+              </Badge>
+            ) : null}
+            {pendingUpdate ? (
+              <Badge className="border-white/20 bg-white/15 text-white hover:bg-white/15">
+                Changes pending approval
               </Badge>
             ) : null}
             {registered ? (
@@ -241,19 +328,39 @@ export default function MemberEventDetailsPage() {
             </p>
           ) : null}
             {canHostManage ? (
-              <Button
-                variant="destructive"
-                className="w-full"
-                onClick={() => setCancelOpen(true)}
-                disabled={isCancelling}
-              >
-                {isCancelling ? "Cancelling..." : "Cancel Event"}
-              </Button>
+              <>
+                <Button variant="outline" className="w-full" onClick={openEditDialog}>
+                  <Edit className="mr-2 h-4 w-4" />
+                  Edit Event
+                </Button>
+                <Button
+                  variant="destructive"
+                  className="w-full"
+                  onClick={() => setCancelOpen(true)}
+                  disabled={isCancelling}
+                >
+                  {isCancelling ? "Cancelling..." : "Cancel Event"}
+                </Button>
+              </>
             ) : null}
           </>
         }
       >
-        {recruitmentOpen ? (
+        {isHost ? (
+          <div className="space-y-4 rounded-xl border border-border p-4">
+            <p className="text-sm font-medium">Recruitment</p>
+            <div className="flex flex-wrap gap-2">
+              <Badge variant="outline">
+                <Mic className="mr-1 h-3 w-3" />
+                Speakers: {event.recruitSpeakers ? "Open" : "Closed"}
+              </Badge>
+              <Badge variant="outline">
+                <HandHeart className="mr-1 h-3 w-3" />
+                Volunteers: {event.recruitVolunteers ? "Open" : "Closed"}
+              </Badge>
+            </div>
+          </div>
+        ) : recruitmentOpen ? (
           <div className="space-y-3">
             <h2 className="flex items-center gap-2 text-lg font-semibold">
               <Mic className="h-5 w-5 text-primary" />
@@ -296,101 +403,64 @@ export default function MemberEventDetailsPage() {
         ) : null}
       </EventDetailsView>
 
-      {canHostManage ? (
-        <EventDetailsSection title="Update hosted event">
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="space-y-2 sm:col-span-2">
-              <Label htmlFor="host-title">Title</Label>
-              <Input
-                id="host-title"
-                value={editForm.title}
-                onChange={(e) => setEditForm((prev) => ({ ...prev, title: e.target.value }))}
-              />
+      {canHostManage && pendingUpdate ? (
+        <EventDetailsSection title="Pending event changes">
+          <p className="mb-3 text-sm text-muted-foreground">
+            These changes will go live after admin approval.
+          </p>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="rounded-lg border p-3">
+              <p className="text-sm text-muted-foreground">Title</p>
+              <p className="mt-1 font-medium">{pendingUpdate.title}</p>
             </div>
-            <div className="space-y-2 sm:col-span-2">
-              <Label htmlFor="host-description">Description</Label>
-              <Textarea
-                id="host-description"
-                rows={4}
-                value={editForm.description}
-                onChange={(e) => setEditForm((prev) => ({ ...prev, description: e.target.value }))}
-              />
+            <div className="rounded-lg border p-3">
+              <p className="text-sm text-muted-foreground">Type</p>
+              <p className="mt-1 font-medium capitalize">{pendingUpdate.type}</p>
             </div>
-            <div className="space-y-2">
-              <Label htmlFor="host-date">Date</Label>
-              <Input
-                id="host-date"
-                type="date"
-                min={getTodayDateString()}
-                value={editForm.date}
-                onChange={(e) => setEditForm((prev) => ({ ...prev, date: e.target.value }))}
-              />
+            <div className="rounded-lg border p-3">
+              <p className="text-sm text-muted-foreground">Date</p>
+              <p className="mt-1 font-medium">{pendingUpdate.date}</p>
             </div>
-            <div className="space-y-2">
-              <Label htmlFor="host-end-date">End date</Label>
-              <Input
-                id="host-end-date"
-                type="date"
-                min={getTodayDateString()}
-                value={editForm.endDate}
-                onChange={(e) => setEditForm((prev) => ({ ...prev, endDate: e.target.value }))}
-              />
+            <div className="rounded-lg border p-3">
+              <p className="text-sm text-muted-foreground">Time</p>
+              <p className="mt-1 font-medium">
+                {pendingUpdate.time} – {pendingUpdate.endTime}
+              </p>
             </div>
-            <div className="space-y-2">
-              <Label htmlFor="host-time">Start time</Label>
-              <Input
-                id="host-time"
-                value={editForm.time}
-                onChange={(e) => setEditForm((prev) => ({ ...prev, time: e.target.value }))}
-              />
+            <div className="rounded-lg border p-3">
+              <p className="text-sm text-muted-foreground">Location</p>
+              <p className="mt-1 font-medium">{pendingUpdate.location}</p>
             </div>
-            <div className="space-y-2">
-              <Label htmlFor="host-end-time">End time</Label>
-              <Input
-                id="host-end-time"
-                value={editForm.endTime}
-                onChange={(e) => setEditForm((prev) => ({ ...prev, endTime: e.target.value }))}
-              />
+            <div className="rounded-lg border p-3">
+              <p className="text-sm text-muted-foreground">Capacity</p>
+              <p className="mt-1 font-medium">{pendingUpdate.capacity}</p>
             </div>
-            <div className="space-y-2 sm:col-span-2">
-              <Label htmlFor="host-location">Location</Label>
-              <Input
-                id="host-location"
-                value={editForm.location}
-                onChange={(e) => setEditForm((prev) => ({ ...prev, location: e.target.value }))}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label>Notify participants</Label>
-              <Select
-                value={editForm.notifyMethod}
-                onValueChange={(notifyMethod) => setEditForm((prev) => ({ ...prev, notifyMethod }))}
-              >
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="none">Do not notify</SelectItem>
-                  <SelectItem value="message">Send update message</SelectItem>
-                  <SelectItem value="email">Send email</SelectItem>
-                  <SelectItem value="both">Send message and email</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-2 sm:col-span-2">
-              <Label htmlFor="host-notify-message">Update message</Label>
-              <Textarea
-                id="host-notify-message"
-                rows={3}
-                placeholder="Optional note for participants"
-                value={editForm.notifyMessage}
-                onChange={(e) => setEditForm((prev) => ({ ...prev, notifyMessage: e.target.value }))}
-              />
+            <div className="rounded-lg border p-3 sm:col-span-2">
+              <p className="text-sm text-muted-foreground">Description</p>
+              <p className="mt-1 text-sm leading-6">{pendingUpdate.description}</p>
             </div>
           </div>
-          <Button className="mt-4" onClick={() => void handleSaveHostedEvent()} disabled={isSaving}>
-            {isSaving ? "Saving..." : "Save event changes"}
-          </Button>
+        </EventDetailsSection>
+      ) : null}
+
+      {isHost && recruitmentOpen && canAct ? (
+        <EventDetailsSection title="Speaker and volunteer roles">
+          <MemberEventRecruitmentActions
+            event={event}
+            applications={applications}
+            size="default"
+            onApplied={(application) =>
+              setApplications((current) => [
+                application,
+                ...current.filter((item) => item.id !== application.id),
+              ])
+            }
+            onApplyFailed={(applicationId) =>
+              setApplications((current) =>
+                current.filter((item) => item.id !== applicationId)
+              )
+            }
+          />
         </EventDetailsSection>
       ) : null}
 
@@ -419,6 +489,142 @@ export default function MemberEventDetailsPage() {
           </div>
         </EventDetailsSection>
       ) : null}
+
+      <Dialog open={editDialogOpen} onOpenChange={setEditDialogOpen}>
+        <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Edit Event</DialogTitle>
+            <DialogDescription>
+              Update event details and recruitment settings. Changes need admin approval.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-4 py-4">
+            <div className="grid gap-2">
+              <Label htmlFor="host-edit-title">Event Title *</Label>
+              <Input
+                id="host-edit-title"
+                value={editForm.title}
+                onChange={(e) => setEditForm({ ...editForm, title: e.target.value })}
+              />
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor="host-edit-description">Description *</Label>
+              <Textarea
+                id="host-edit-description"
+                value={editForm.description}
+                onChange={(e) => setEditForm({ ...editForm, description: e.target.value })}
+              />
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid gap-2">
+                <Label>Event Type *</Label>
+                <Select
+                  value={editForm.type}
+                  onValueChange={(value) => setEditForm({ ...editForm, type: value as EventType })}
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select type" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="conference">Conference</SelectItem>
+                    <SelectItem value="workshop">Workshop</SelectItem>
+                    <SelectItem value="seminar">Seminar</SelectItem>
+                    <SelectItem value="webinar">Webinar</SelectItem>
+                    <SelectItem value="social">Social</SelectItem>
+                    <SelectItem value="other">Other</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="grid gap-2">
+                <Label htmlFor="host-edit-capacity">Capacity *</Label>
+                <Input
+                  id="host-edit-capacity"
+                  type="number"
+                  value={editForm.capacity}
+                  onChange={(e) => setEditForm({ ...editForm, capacity: e.target.value })}
+                />
+              </div>
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor="host-edit-date">Start Date *</Label>
+              <Input
+                id="host-edit-date"
+                type="date"
+                min={getTodayDateString()}
+                value={editForm.date}
+                onChange={(e) => setEditForm({ ...editForm, date: e.target.value })}
+              />
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid gap-2">
+                <Label htmlFor="host-edit-time">Start Time *</Label>
+                <Input
+                  id="host-edit-time"
+                  type="time"
+                  value={editForm.time}
+                  onChange={(e) => setEditForm({ ...editForm, time: e.target.value })}
+                />
+              </div>
+              <div className="grid gap-2">
+                <Label htmlFor="host-edit-end-time">End Time *</Label>
+                <Input
+                  id="host-edit-end-time"
+                  type="time"
+                  value={editForm.endTime}
+                  onChange={(e) => setEditForm({ ...editForm, endTime: e.target.value })}
+                />
+              </div>
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor="host-edit-location">Location *</Label>
+              <Input
+                id="host-edit-location"
+                value={editForm.location}
+                onChange={(e) => setEditForm({ ...editForm, location: e.target.value })}
+              />
+            </div>
+            <div className="flex flex-col gap-3 sm:flex-row sm:gap-6">
+              <div className="flex items-center gap-2">
+                <Checkbox
+                  id="host-edit-recruitSpeakers"
+                  checked={editForm.recruitSpeakers}
+                  onCheckedChange={(checked) =>
+                    setEditForm({ ...editForm, recruitSpeakers: checked === true })
+                  }
+                />
+                <Label htmlFor="host-edit-recruitSpeakers" className="font-normal">
+                  Recruit speakers
+                </Label>
+              </div>
+              <div className="flex items-center gap-2">
+                <Checkbox
+                  id="host-edit-recruitVolunteers"
+                  checked={editForm.recruitVolunteers}
+                  onCheckedChange={(checked) =>
+                    setEditForm({ ...editForm, recruitVolunteers: checked === true })
+                  }
+                />
+                <Label htmlFor="host-edit-recruitVolunteers" className="font-normal">
+                  Recruit volunteers
+                </Label>
+              </div>
+            </div>
+          </div>
+          <DialogFooter>
+            <DialogClose asChild>
+              <Button variant="outline" type="button">
+                Cancel
+              </Button>
+            </DialogClose>
+            <Button
+              onClick={() => void handleSaveHostedEvent()}
+              disabled={isSaving || !isEventFormComplete(editForm)}
+            >
+              {isSaving ? "Submitting..." : "Submit for approval"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <ConfirmDialog
         open={cancelOpen}

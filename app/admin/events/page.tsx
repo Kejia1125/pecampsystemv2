@@ -172,6 +172,19 @@ export default function AdminEventsPage() {
   const router = useRouter()
   const [events, setEvents] = React.useState<Event[]>([])
   const [applications, setApplications] = React.useState<EventApplication[]>([])
+  const [eventUpdates, setEventUpdates] = React.useState<
+    Array<{
+      id: string
+      eventId: string
+      eventTitle: string
+      hostName: string
+      status: string
+      title: string
+      date: string
+      location: string
+      submittedAt: string
+    }>
+  >([])
   const [participation, setParticipation] = React.useState<EventParticipationRecord[]>([])
   const [participationRoleFilter, setParticipationRoleFilter] = React.useState<
     "all" | EventParticipationRecord["role"]
@@ -182,7 +195,7 @@ export default function AdminEventsPage() {
   const [viewMode, setViewMode] = React.useState<"grid" | "calendar">("grid")
   const [activeTab, setActiveTab] = React.useState("events")
   const [applicationTypeFilter, setApplicationTypeFilter] = React.useState<
-    "all" | "new_event" | "speaker" | "volunteer"
+    "all" | "new_event" | "speaker" | "volunteer" | "event_update"
   >("all")
   const [createDialogOpen, setCreateDialogOpen] = React.useState(false)
   const [editDialogOpen, setEditDialogOpen] = React.useState(false)
@@ -202,14 +215,16 @@ export default function AdminEventsPage() {
 
   const loadData = React.useCallback(async () => {
     try {
-      const [eventsRes, appsRes, participationRes] = await Promise.all([
+      const [eventsRes, appsRes, participationRes, updatesRes] = await Promise.all([
         fetch("/api/admin/events", { credentials: "include" }),
         fetch("/api/admin/events/applications", { credentials: "include" }),
         fetch("/api/admin/events/participation", { credentials: "include" }),
+        fetch("/api/admin/events/updates", { credentials: "include" }),
       ])
       const eventsData = await eventsRes.json()
       const appsData = await appsRes.json()
       const participationData = await participationRes.json()
+      const updatesData = await updatesRes.json()
 
       if (eventsRes.ok) {
         setEvents(Array.isArray(eventsData) ? eventsData : [])
@@ -236,6 +251,12 @@ export default function AdminEventsPage() {
         )
       } else {
         setApplications([])
+      }
+
+      if (updatesRes.ok) {
+        setEventUpdates(Array.isArray(updatesData) ? updatesData : [])
+      } else {
+        setEventUpdates([])
       }
     } catch {
       toast.error("Failed to load events")
@@ -316,6 +337,7 @@ export default function AdminEventsPage() {
   const pendingVolunteerApplications = pendingApplications.filter(
     (a) => a.type === "volunteer"
   ).length
+  const pendingEventUpdates = eventUpdates.filter((update) => update.status === "pending")
   const applicationEmptyMessage =
     applicationTypeFilter === "new_event"
       ? "Event hosting applications will appear here"
@@ -323,7 +345,9 @@ export default function AdminEventsPage() {
         ? "Speaker applications will appear here"
         : applicationTypeFilter === "volunteer"
           ? "Volunteer applications will appear here"
-          : "Event hosting, speaker, and volunteer applications will appear here"
+          : applicationTypeFilter === "event_update"
+            ? "Hosted event change requests will appear here"
+            : "Event hosting, speaker, volunteer, and event update requests will appear here"
 
   const viewEventDetails = (event: Event) => {
     router.push(`/admin/events/${event.id}`)
@@ -802,7 +826,7 @@ export default function AdminEventsPage() {
           <TabsTrigger value="applications">
             Contribution Applications
             <Badge variant="destructive" className="ml-2">
-              {pendingApplications.length}
+              {pendingApplications.length + pendingEventUpdates.length}
             </Badge>
           </TabsTrigger>
           <TabsTrigger value="participation">Participation</TabsTrigger>
@@ -836,13 +860,13 @@ export default function AdminEventsPage() {
 
         <TabsContent value="applications" className="space-y-4">
           <p className="text-sm text-muted-foreground">
-            Ordinary event registration is confirmed immediately and does not appear here. Event hosting, speaker, and volunteer applications are contribution-based and require approval. Approved hosting events list PECAMP as co-host.
+            Ordinary event registration is confirmed immediately and does not appear here. Event hosting, speaker, volunteer applications, and hosted event changes require approval. Approved hosting events list PECAMP as co-host.
           </p>
           <Tabs
             value={applicationTypeFilter}
             onValueChange={(value) =>
               setApplicationTypeFilter(
-                value as "all" | "new_event" | "speaker" | "volunteer"
+                value as "all" | "new_event" | "speaker" | "volunteer" | "event_update"
               )
             }
           >
@@ -862,9 +886,56 @@ export default function AdminEventsPage() {
                 Volunteer Applications
                 <Badge variant="destructive" className="ml-2">{pendingVolunteerApplications}</Badge>
               </TabsTrigger>
+              <TabsTrigger value="event_update">
+                Event Updates
+                <Badge variant="destructive" className="ml-2">{pendingEventUpdates.length}</Badge>
+              </TabsTrigger>
             </TabsList>
           </Tabs>
-          {filteredApplications.length === 0 ? (
+          {applicationTypeFilter === "event_update" ||
+          (applicationTypeFilter === "all" && pendingEventUpdates.length > 0) ? (
+            <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+              {(applicationTypeFilter === "event_update" ? eventUpdates : pendingEventUpdates).map(
+                (update) => (
+                  <Card key={update.id}>
+                    <CardHeader>
+                      <div className="flex items-start justify-between gap-2">
+                        <Badge variant="outline">Event Update</Badge>
+                        <Badge variant="outline" className="capitalize">
+                          {update.status}
+                        </Badge>
+                      </div>
+                      <CardTitle className="text-lg">{update.eventTitle}</CardTitle>
+                      <CardDescription>
+                        {update.hostName} proposed changes to {update.title}
+                      </CardDescription>
+                    </CardHeader>
+                    <CardContent className="space-y-3 text-sm">
+                      <p className="text-muted-foreground">
+                        {update.date} · {update.location}
+                      </p>
+                      <Button
+                        className="w-full"
+                        onClick={() => router.push(`/admin/events/${update.eventId}`)}
+                      >
+                        Review changes
+                      </Button>
+                    </CardContent>
+                  </Card>
+                )
+              )}
+            </div>
+          ) : null}
+          {applicationTypeFilter === "event_update" ? (
+            eventUpdates.length === 0 ? (
+              <div className="flex flex-col items-center justify-center py-12">
+                <FileText className="h-12 w-12 text-muted-foreground/50" />
+                <p className="mt-4 text-lg font-medium">No applications</p>
+                <p className="text-muted-foreground">{applicationEmptyMessage}</p>
+              </div>
+            ) : null
+          ) : filteredApplications.length === 0 &&
+            !(applicationTypeFilter === "all" && pendingEventUpdates.length > 0) ? (
             <div className="flex flex-col items-center justify-center py-12">
               <FileText className="h-12 w-12 text-muted-foreground/50" />
               <p className="mt-4 text-lg font-medium">No applications</p>

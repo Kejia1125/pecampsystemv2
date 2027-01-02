@@ -63,6 +63,23 @@ function isReviewableRoleApplication(application: EventRoleApplication) {
   )
 }
 
+type PendingEventUpdate = {
+  id: string
+  hostName: string
+  status: string
+  title: string
+  description: string
+  type: string
+  date: string
+  time: string
+  endTime: string
+  location: string
+  capacity: number
+  recruitSpeakers: boolean
+  recruitVolunteers: boolean
+  submittedAt: string
+}
+
 type EventFormState = {
   title: string
   description: string
@@ -108,6 +125,7 @@ export default function AdminEventDetailsPage() {
   const params = useParams<{ eventId: string }>()
   const eventId = params.eventId
   const [event, setEvent] = React.useState<Event | null>(null)
+  const [pendingUpdate, setPendingUpdate] = React.useState<PendingEventUpdate | null>(null)
   const [participation, setParticipation] = React.useState<EventParticipationRecord[]>([])
   const [applications, setApplications] = React.useState<EventRoleApplication[]>([])
   const [searchQuery, setSearchQuery] = React.useState("")
@@ -127,6 +145,12 @@ export default function AdminEventDetailsPage() {
   const [reviewingApplicationId, setReviewingApplicationId] = React.useState<string | null>(
     null
   )
+  const [approveUpdateOpen, setApproveUpdateOpen] = React.useState(false)
+  const [rejectUpdateOpen, setRejectUpdateOpen] = React.useState(false)
+  const [updateRejectionReason, setUpdateRejectionReason] = React.useState("")
+  const [notifyMethod, setNotifyMethod] = React.useState("none")
+  const [notifyMessage, setNotifyMessage] = React.useState("")
+  const [isReviewingUpdate, setIsReviewingUpdate] = React.useState(false)
 
   const loadEvent = React.useCallback(async () => {
     try {
@@ -142,6 +166,7 @@ export default function AdminEventDetailsPage() {
       const applicationsData = await applicationsRes.json()
       if (!eventRes.ok) throw new Error(eventData.error ?? "Failed to load event")
       setEvent(eventData)
+      setPendingUpdate(eventData.pendingUpdate ?? null)
       setParticipation(
         participationRes.ok && Array.isArray(participationData.records)
           ? participationData.records
@@ -328,6 +353,66 @@ export default function AdminEventDetailsPage() {
     }
   }
 
+  const handleApprovePendingUpdate = async () => {
+    if (!pendingUpdate) return
+    setIsReviewingUpdate(true)
+    try {
+      const res = await fetch(`/api/admin/events/updates/${pendingUpdate.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({
+          status: "approved",
+          notifyMethod,
+          notifyMessage,
+        }),
+      })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error ?? "Failed to approve event changes")
+      setApproveUpdateOpen(false)
+      await loadEvent()
+      toast.success(
+        notifyMethod === "none"
+          ? "Event changes approved"
+          : "Event changes approved and participants notified"
+      )
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to approve event changes")
+    } finally {
+      setIsReviewingUpdate(false)
+    }
+  }
+
+  const handleRejectPendingUpdate = async () => {
+    if (!pendingUpdate) return
+    if (!updateRejectionReason.trim()) {
+      toast.error("A rejection reason is required")
+      return
+    }
+    setIsReviewingUpdate(true)
+    try {
+      const res = await fetch(`/api/admin/events/updates/${pendingUpdate.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({
+          status: "rejected",
+          rejectionReason: updateRejectionReason.trim(),
+        }),
+      })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error ?? "Failed to reject event changes")
+      setRejectUpdateOpen(false)
+      setUpdateRejectionReason("")
+      await loadEvent()
+      toast.success("Event changes rejected")
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to reject event changes")
+    } finally {
+      setIsReviewingUpdate(false)
+    }
+  }
+
   const confirmCancelEvent = async () => {
     if (!event) return
     const previous = event
@@ -446,6 +531,77 @@ export default function AdminEventDetailsPage() {
         </div>
       </EventDetailsView>
 
+      {pendingUpdate ? (
+        <EventDetailsSection title="Pending event changes">
+          <p className="mb-3 text-sm text-muted-foreground">
+            {pendingUpdate.hostName} submitted updates for this hosted event.
+          </p>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="rounded-lg border p-3">
+              <p className="text-sm text-muted-foreground">Title</p>
+              <p className="mt-1 font-medium">{pendingUpdate.title}</p>
+            </div>
+            <div className="rounded-lg border p-3">
+              <p className="text-sm text-muted-foreground">Type</p>
+              <p className="mt-1 font-medium capitalize">{pendingUpdate.type}</p>
+            </div>
+            <div className="rounded-lg border p-3">
+              <p className="text-sm text-muted-foreground">Date</p>
+              <p className="mt-1 font-medium">{pendingUpdate.date}</p>
+            </div>
+            <div className="rounded-lg border p-3">
+              <p className="text-sm text-muted-foreground">Time</p>
+              <p className="mt-1 font-medium">
+                {pendingUpdate.time} – {pendingUpdate.endTime}
+              </p>
+            </div>
+            <div className="rounded-lg border p-3">
+              <p className="text-sm text-muted-foreground">Location</p>
+              <p className="mt-1 font-medium">{pendingUpdate.location}</p>
+            </div>
+            <div className="rounded-lg border p-3">
+              <p className="text-sm text-muted-foreground">Capacity</p>
+              <p className="mt-1 font-medium">{pendingUpdate.capacity}</p>
+            </div>
+            <div className="rounded-lg border p-3 sm:col-span-2">
+              <p className="text-sm text-muted-foreground">Description</p>
+              <p className="mt-1 text-sm leading-6">{pendingUpdate.description}</p>
+            </div>
+            <div className="rounded-lg border p-3 sm:col-span-2">
+              <p className="text-sm text-muted-foreground">Recruitment</p>
+              <p className="mt-1 text-sm">
+                Speakers: {pendingUpdate.recruitSpeakers ? "Open" : "Closed"} · Volunteers:{" "}
+                {pendingUpdate.recruitVolunteers ? "Open" : "Closed"}
+              </p>
+            </div>
+          </div>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <Button
+              variant="outline"
+              className="border-red-500/50 text-red-600 hover:bg-red-500/10"
+              onClick={() => {
+                setUpdateRejectionReason("")
+                setRejectUpdateOpen(true)
+              }}
+            >
+              Reject changes
+            </Button>
+            <Button
+              className="bg-green-600 hover:bg-green-700"
+              onClick={() => {
+                setNotifyMethod("none")
+                setNotifyMessage(
+                  `${pendingUpdate.title} has been updated. Please review the latest event details.`
+                )
+                setApproveUpdateOpen(true)
+              }}
+            >
+              Approve changes
+            </Button>
+          </div>
+        </EventDetailsSection>
+      ) : null}
+
       {applications.length > 0 ? (
         <EventDetailsSection title="Speaker and volunteer applications">
           <div className="space-y-3">
@@ -521,7 +677,7 @@ export default function AdminEventDetailsPage() {
       </EventDetailsSection>
 
       <Dialog open={editDialogOpen} onOpenChange={setEditDialogOpen}>
-        <DialogContent className="max-w-2xl">
+        <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Edit Event</DialogTitle>
             <DialogDescription>Update event details and recruitment settings</DialogDescription>
@@ -691,6 +847,88 @@ export default function AdminEventDetailsPage() {
               disabled={isRejecting}
             >
               {isRejecting ? "Rejecting..." : "Reject Application"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={approveUpdateOpen} onOpenChange={setApproveUpdateOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Approve event changes</DialogTitle>
+            <DialogDescription>
+              The proposed details will replace the current event. Choose whether to notify participants.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label>Notify participants</Label>
+              <Select value={notifyMethod} onValueChange={setNotifyMethod}>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">Do not notify</SelectItem>
+                  <SelectItem value="message">Send update message</SelectItem>
+                  <SelectItem value="email">Send email</SelectItem>
+                  <SelectItem value="both">Send message and email</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="approve-notify-message">Update message</Label>
+              <Textarea
+                id="approve-notify-message"
+                rows={3}
+                value={notifyMessage}
+                onChange={(e) => setNotifyMessage(e.target.value)}
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <DialogClose asChild>
+              <Button variant="outline" type="button">
+                Cancel
+              </Button>
+            </DialogClose>
+            <Button
+              onClick={() => void handleApprovePendingUpdate()}
+              disabled={isReviewingUpdate}
+            >
+              {isReviewingUpdate ? "Approving..." : "Approve changes"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={rejectUpdateOpen} onOpenChange={setRejectUpdateOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Reject event changes</DialogTitle>
+            <DialogDescription>
+              The current event details will stay unchanged.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2">
+            <Label htmlFor="reject-update-reason">Rejection reason</Label>
+            <Textarea
+              id="reject-update-reason"
+              value={updateRejectionReason}
+              onChange={(e) => setUpdateRejectionReason(e.target.value)}
+            />
+          </div>
+          <DialogFooter>
+            <DialogClose asChild>
+              <Button variant="outline" type="button">
+                Cancel
+              </Button>
+            </DialogClose>
+            <Button
+              variant="destructive"
+              onClick={() => void handleRejectPendingUpdate()}
+              disabled={isReviewingUpdate}
+            >
+              {isReviewingUpdate ? "Rejecting..." : "Reject changes"}
             </Button>
           </DialogFooter>
         </DialogContent>

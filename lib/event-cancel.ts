@@ -3,6 +3,7 @@ import { EventApplicationModel } from "@/lib/models/event-application"
 import { EventRegistrationModel } from "@/lib/models/event-registration"
 import { createMemberNotification } from "@/lib/notification-utils"
 import { normalizeIcPassport } from "@/lib/auth"
+import { rejectPendingEventUpdates } from "@/lib/event-update"
 
 export async function cancelEventRecord(eventId: string) {
   const event = await EventModel.findOne({ eventId })
@@ -36,6 +37,7 @@ export async function cancelEventRecord(eventId: string) {
         },
       }
     ),
+    rejectPendingEventUpdates(eventId, "Event cancelled"),
   ])
 
   event.status = "cancelled"
