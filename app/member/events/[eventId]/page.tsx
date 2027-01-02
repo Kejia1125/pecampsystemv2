@@ -18,29 +18,15 @@ import {
 } from "@/components/ui/select"
 import { LoadingState } from "@/components/loading-state"
 import { EventDetailsSection, EventDetailsView } from "@/components/event-details-view"
-import { MemberEventRecruitmentActions } from "@/components/member-event-recruitment-actions"
+import {
+  MemberEventRecruitmentActions,
+  type MemberEventApplication,
+} from "@/components/member-event-recruitment-actions"
 import { useMemberProfile } from "@/components/member-profile-provider"
 import { isEventHistory } from "@/lib/event-history"
 import { getTodayDateString, isPastDate } from "@/lib/date-format"
 import type { Event } from "@/lib/types"
 import { toast } from "sonner"
-
-type MemberEventApplication = {
-  id: string
-  eventId?: string
-  eventTitle?: string
-  type: string
-  status: string
-  submittedAt?: string
-  details?: string
-  rejectionReason?: string
-  speakerTopic?: string
-  speakerBio?: string
-  speakerExperience?: string
-  volunteerRole?: string
-  volunteerAvailability?: string
-  volunteerSkills?: string
-}
 
 export default function MemberEventDetailsPage() {
   const params = useParams<{ eventId: string }>()

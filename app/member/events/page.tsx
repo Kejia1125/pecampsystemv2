@@ -32,7 +32,10 @@ import {
 import { isEventHistory } from "@/lib/event-history"
 import { getEventDisplayStatus } from "@/lib/event-schedule"
 import { StatusBadge } from "@/components/status-badge"
-import { MemberEventRecruitmentActions } from "@/components/member-event-recruitment-actions"
+import {
+  MemberEventRecruitmentActions,
+  type MemberEventApplication,
+} from "@/components/member-event-recruitment-actions"
 import { toast } from "sonner"
 import { formatIsoDate, formatIsoDateTime, getTodayDateString, isPastDate } from "@/lib/date-format"
 import { PortalPageHeader } from "@/components/portal-page-header"
@@ -41,26 +44,9 @@ import {
   getMemberActivityTypeLabel,
   type MemberActivityRecord,
 } from "@/lib/member-engagement-types"
-interface EventApplication {
-  id: string
-  eventId?: string
-  eventTitle?: string
-  type: "registration" | "speaker" | "volunteer" | "new_event"
-  status: "pending" | "approved" | "rejected"
-  submittedAt: string
-  details?: string
-  rejectionReason?: string
-  eventDate?: string
-  eventTime?: string
-  eventLocation?: string
+interface EventApplication extends MemberEventApplication {
   eventType?: string
   eventCapacity?: number | null
-  speakerTopic?: string
-  speakerBio?: string
-  speakerExperience?: string
-  volunteerRole?: string
-  volunteerAvailability?: string
-  volunteerSkills?: string
   proposedTitle?: string
   proposedDescription?: string
   proposedType?: string

@@ -27,14 +27,15 @@ import { formatEventTimeRange } from "@/lib/event-utils"
 import { useMemberProfile } from "@/components/member-profile-provider"
 import type { Event } from "@/lib/types"
 
-type EventApplication = {
+export type MemberEventApplication = {
   id: string
   eventId?: string
   eventTitle?: string
-  type: string
-  status: string
-  submittedAt?: string
+  type: "registration" | "speaker" | "volunteer" | "new_event"
+  status: "pending" | "approved" | "rejected"
+  submittedAt: string
   details?: string
+  rejectionReason?: string
   eventDate?: string
   eventTime?: string
   eventLocation?: string
@@ -48,8 +49,8 @@ type EventApplication = {
 
 type MemberEventRecruitmentActionsProps = {
   event: Event
-  applications: EventApplication[]
-  onApplied?: (application: EventApplication) => void
+  applications: MemberEventApplication[]
+  onApplied?: (application: MemberEventApplication) => void
   onApplyFailed?: (applicationId: string) => void
   size?: "sm" | "default"
   mode?: "both" | "speaker" | "volunteer"
@@ -89,7 +90,7 @@ export function MemberEventRecruitmentActions({
 
   const submitApplication = async (
     payload: Record<string, unknown>,
-    optimistic: EventApplication,
+    optimistic: MemberEventApplication,
     revert: () => void
   ) => {
     try {
@@ -113,7 +114,7 @@ export function MemberEventRecruitmentActions({
       toast.error("Please enter a proposed topic and contact number")
       return
     }
-    const optimistic: EventApplication = {
+    const optimistic: MemberEventApplication = {
       id: `local-speaker-${event.id}`,
       eventId: event.id,
       eventTitle: event.title,
@@ -149,7 +150,7 @@ export function MemberEventRecruitmentActions({
       toast.error("Please select a volunteer role and enter a contact number")
       return
     }
-    const optimistic: EventApplication = {
+    const optimistic: MemberEventApplication = {
       id: `local-volunteer-${event.id}`,
       eventId: event.id,
       eventTitle: event.title,
