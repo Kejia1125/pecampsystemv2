@@ -7,6 +7,7 @@ import { applyLiveRegistrationCounts } from "@/lib/event-registration-counts"
 import type { EventStatus, EventType } from "@/lib/types"
 import { denyUnlessAdmin } from "@/lib/admin-auth"
 import { isPastDate } from "@/lib/date-format"
+import { cancelEventRecord } from "@/lib/event-cancel"
 
 type RouteContext = { params: Promise<{ eventId: string }> }
 
@@ -43,6 +44,14 @@ export async function PATCH(request: Request, context: RouteContext) {
     const event = await EventModel.findOne({ eventId })
     if (!event) {
       return NextResponse.json({ error: "Event not found" }, { status: 404 })
+    }
+
+    if (body.status === "cancelled") {
+      const cancelled = await cancelEventRecord(eventId)
+      if (!cancelled) {
+        return NextResponse.json({ error: "Event not found" }, { status: 404 })
+      }
+      return NextResponse.json(serializeEvent(cancelled))
     }
 
     const originalDate = event.date

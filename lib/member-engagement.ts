@@ -65,6 +65,11 @@ export async function buildMemberEngagementRecords(icPassport?: string) {
     : allMembers
 
   const eventById = new Map(events.map((event) => [event.eventId, event]))
+  const eventBySourceApplicationId = new Map(
+    events
+      .filter((event) => event.sourceApplicationId)
+      .map((event) => [event.sourceApplicationId as string, event])
+  )
   const threadById = new Map(threads.map((thread) => [thread.threadId, thread]))
   const missingThreadIds = [
     ...new Set(
@@ -104,32 +109,39 @@ export async function buildMemberEngagementRecords(icPassport?: string) {
       const activities: MemberActivityRecord[] = []
 
       for (const application of memberEventApps) {
+        const relatedEvent =
+          (application.eventId ? eventById.get(application.eventId) : undefined) ??
+          eventBySourceApplicationId.get(application.applicationId)
+        const activityStatus =
+          relatedEvent?.status === "cancelled" ? "cancelled" : application.status
+        const activityEventId = relatedEvent?.eventId ?? application.eventId
+
         if (application.type === "new_event") {
           activities.push({
             id: application.applicationId,
             type: "organised",
-            title: application.proposedTitle || application.eventTitle,
-            status: application.status,
+            title: relatedEvent?.title || application.proposedTitle || application.eventTitle,
+            status: activityStatus,
             date: toIso(application.submittedAt),
-            eventId: application.eventId,
+            eventId: activityEventId,
           })
         } else if (application.type === "speaker") {
           activities.push({
             id: application.applicationId,
             type: "speaker",
-            title: application.eventTitle,
-            status: application.status,
+            title: relatedEvent?.title || application.eventTitle,
+            status: activityStatus,
             date: toIso(application.submittedAt),
-            eventId: application.eventId,
+            eventId: activityEventId,
           })
         } else if (application.type === "volunteer") {
           activities.push({
             id: application.applicationId,
             type: "volunteer",
-            title: application.eventTitle,
-            status: application.status,
+            title: relatedEvent?.title || application.eventTitle,
+            status: activityStatus,
             date: toIso(application.submittedAt),
-            eventId: application.eventId,
+            eventId: activityEventId,
           })
         }
       }
@@ -140,7 +152,7 @@ export async function buildMemberEngagementRecords(icPassport?: string) {
           id: `${registration.eventId}-${registration.icPassport}`,
           type: "attended",
           title: event?.title ?? registration.eventId,
-          status: registration.status,
+          status: event?.status === "cancelled" ? "cancelled" : registration.status,
           date: toIso(registration.registeredAt),
           eventId: registration.eventId,
         })

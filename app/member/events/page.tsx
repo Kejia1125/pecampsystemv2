@@ -28,6 +28,8 @@ import {
   formatEventTimeRange,
   getEventApplicationTypeBadgeClass,
   getEventApplicationTypeLabel,
+  isEventHostedByMember,
+  isPecampHostedEvent,
 } from "@/lib/event-utils"
 import { isEventHistory } from "@/lib/event-history"
 import { getEventDisplayStatus } from "@/lib/event-schedule"
@@ -166,8 +168,10 @@ export default function MemberEventsPage() {
       ...(event.coHosts ?? []),
     ])
     const matchesCategory = categoryFilter === "all" || event.type === categoryFilter
-    const hostName = event.hostName?.trim() || "PECAMP"
-    const matchesHost = hostFilter === "all" || hostName === hostFilter
+    const matchesHost =
+      hostFilter === "all" ||
+      (hostFilter === "pecamp" && isPecampHostedEvent(event)) ||
+      (hostFilter === "other" && !isPecampHostedEvent(event))
     return matchesSearch && matchesCategory && matchesHost
   })
 
@@ -491,14 +495,26 @@ export default function MemberEventsPage() {
       ? (event.registered / event.capacity) * 100
       : 0
     const canAct = hasFullAccess && !isEventHistory(event)
+    const hostedByMe = isEventHostedByMember(event, profile)
 
     return (
-      <Card className="group flex h-full flex-col overflow-hidden transition-all hover:border-primary/50 hover:shadow-lg">
+      <Card
+        className={`group flex h-full flex-col overflow-hidden transition-all hover:border-primary/50 hover:shadow-lg ${
+          hostedByMe ? "border-primary/60 bg-primary/5" : ""
+        }`}
+      >
         <CardHeader className="pb-3">
           <div className="flex items-start justify-between gap-2">
-            <Badge className={eventTypeColors[event.type] ?? eventTypeColors.other}>
-              {event.type}
-            </Badge>
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge className={eventTypeColors[event.type] ?? eventTypeColors.other}>
+                {event.type}
+              </Badge>
+              {hostedByMe ? (
+                <Badge className="border-primary/30 bg-primary/10 text-primary hover:bg-primary/10">
+                  Hosted by you
+                </Badge>
+              ) : null}
+            </div>
             {isRegistered && (
               <Badge variant="outline" className="border-green-500/50 text-green-600">
                 <CheckCircle2 className="mr-1 h-3 w-3" />
@@ -619,11 +635,15 @@ export default function MemberEventsPage() {
             </CardHeader>
             <CardContent>
               <div className="space-y-3">
-                {eventsByDate[date].map((event) => (
+                {eventsByDate[date].map((event) => {
+                  const hostedByMe = isEventHostedByMember(event, profile)
+                  return (
                   <div
                     key={event.id}
                     onClick={() => onViewDetails(event)}
-                    className="flex cursor-pointer items-center gap-4 rounded-lg border border-border p-3 transition-colors hover:bg-muted/50"
+                    className={`flex cursor-pointer items-center gap-4 rounded-lg border p-3 transition-colors hover:bg-muted/50 ${
+                      hostedByMe ? "border-primary/60 bg-primary/5" : "border-border"
+                    }`}
                   >
                     <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10 text-primary">
                       <Clock className="h-5 w-5" />
@@ -636,11 +656,19 @@ export default function MemberEventsPage() {
                         <span className="truncate">{event.location}</span>
                       </div>
                     </div>
-                    <Badge className={eventTypeColors[event.type] ?? eventTypeColors.other}>
-                      {event.type}
-                    </Badge>
+                    <div className="flex flex-wrap items-center justify-end gap-2">
+                      {hostedByMe ? (
+                        <Badge className="border-primary/30 bg-primary/10 text-primary hover:bg-primary/10">
+                          Hosted by you
+                        </Badge>
+                      ) : null}
+                      <Badge className={eventTypeColors[event.type] ?? eventTypeColors.other}>
+                        {event.type}
+                      </Badge>
+                    </div>
                   </div>
-                ))}
+                  )
+                })}
               </div>
             </CardContent>
           </Card>
@@ -708,13 +736,8 @@ export default function MemberEventsPage() {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">All Hosts</SelectItem>
-                  {[...new Set(events.map((event) => event.hostName?.trim() || "PECAMP"))]
-                    .sort((a, b) => a.localeCompare(b))
-                    .map((host) => (
-                      <SelectItem key={host} value={host}>
-                        {host}
-                      </SelectItem>
-                    ))}
+                  <SelectItem value="pecamp">PECAMP</SelectItem>
+                  <SelectItem value="other">Other</SelectItem>
                 </SelectContent>
               </Select>
               <div className="flex gap-1 rounded-lg border border-border p-1">
@@ -951,7 +974,7 @@ export default function MemberEventsPage() {
                     {activity.eventId ? (
                       <Button variant="outline" size="sm" asChild>
                         <Link href={`/member/events/${activity.eventId}`}>
-                          View Event History
+                          View Event Details
                         </Link>
                       </Button>
                     ) : (
@@ -960,7 +983,7 @@ export default function MemberEventsPage() {
                         size="sm"
                         onClick={() => setDefaultTab("past")}
                       >
-                        View Event History
+                        View Event Details
                       </Button>
                     )}
                   </div>

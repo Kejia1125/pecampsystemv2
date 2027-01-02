@@ -13,6 +13,9 @@ import { requireFullMemberAccess } from "@/lib/member-access"
 import { notifyEventParticipants } from "@/lib/event-notify"
 import type { EventType } from "@/lib/types"
 import { isPastDate } from "@/lib/date-format"
+import { isEventHostedByMember } from "@/lib/event-utils"
+import { cancelEventRecord } from "@/lib/event-cancel"
+import { isEventHistory } from "@/lib/event-history"
 
 type RouteContext = { params: Promise<{ eventId: string }> }
 
@@ -80,17 +83,42 @@ export async function PATCH(request: Request, context: RouteContext) {
 
     const originalDate = event.date
     const originalEndDate = event.endDate
-    const hostIc = event.hostIcPassport
-    const isHost =
-      (hostIc &&
-        (hostIc === member.icPassport ||
-          normalizeIcPassport(hostIc) === normalizeIcPassport(member.icPassport))) ||
-      (!hostIc && event.hostName && event.hostName === member.fullName)
+    const isHost = isEventHostedByMember(event, member)
 
     if (!isHost) {
       return NextResponse.json(
         { error: "Only the hosting member can update this event" },
         { status: 403 }
+      )
+    }
+
+    if (body.status === "cancelled") {
+      if (event.status === "cancelled") {
+        return NextResponse.json({
+          success: true,
+          event: serializeEvent(event),
+        })
+      }
+      if (isEventHistory(event) || event.status === "completed") {
+        return NextResponse.json(
+          { error: "Completed events cannot be cancelled" },
+          { status: 400 }
+        )
+      }
+      const cancelled = await cancelEventRecord(event.eventId)
+      if (!cancelled) {
+        return NextResponse.json({ error: "Event not found" }, { status: 404 })
+      }
+      return NextResponse.json({
+        success: true,
+        event: serializeEvent(cancelled),
+      })
+    }
+
+    if (event.status === "cancelled" || isEventHistory(event)) {
+      return NextResponse.json(
+        { error: "Cancelled or completed events cannot be updated" },
+        { status: 400 }
       )
     }
 

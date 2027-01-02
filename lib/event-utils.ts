@@ -72,6 +72,33 @@ export function formatEventHostingLabel(event: {
   return `Hosted by ${host} · Co-host: ${coHosts.join(", ")}`
 }
 
+export function normalizeEventHostIc(value?: string | null) {
+  return (value ?? "").replace(/[\s-]/g, "").trim()
+}
+
+export function isPecampHostedEvent(event: { hostName?: string }) {
+  return (event.hostName?.trim() || "PECAMP").toUpperCase() === "PECAMP"
+}
+
+export function isEventHostedByMember(
+  event: { hostIcPassport?: string; hostName?: string },
+  member?: { icPassport?: string | null; fullName?: string | null } | null
+) {
+  if (!member) return false
+  if (event.hostIcPassport && member.icPassport) {
+    return (
+      normalizeEventHostIc(event.hostIcPassport) ===
+      normalizeEventHostIc(member.icPassport)
+    )
+  }
+  return Boolean(
+    !event.hostIcPassport &&
+      event.hostName &&
+      member.fullName &&
+      event.hostName === member.fullName
+  )
+}
+
 export function getEventApplicationTypeLabel(type: string) {
   switch (type) {
     case "new_event":

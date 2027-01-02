@@ -165,6 +165,13 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Event not found" }, { status: 404 })
     }
 
+    if (event.status === "cancelled" || event.status === "completed") {
+      return NextResponse.json(
+        { error: "Applications are closed for this event" },
+        { status: 400 }
+      )
+    }
+
     if (type === "speaker") {
       if (!event.recruitSpeakers) {
         return NextResponse.json(

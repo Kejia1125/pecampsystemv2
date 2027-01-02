@@ -25,6 +25,8 @@ import {
 import { useMemberProfile } from "@/components/member-profile-provider"
 import { isEventHistory } from "@/lib/event-history"
 import { getTodayDateString, isPastDate } from "@/lib/date-format"
+import { isEventHostedByMember } from "@/lib/event-utils"
+import { ConfirmDialog } from "@/components/confirm-dialog"
 import type { Event } from "@/lib/types"
 import { toast } from "sonner"
 
@@ -39,6 +41,8 @@ export default function MemberEventDetailsPage() {
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [isSaving, setIsSaving] = useState(false)
+  const [cancelOpen, setCancelOpen] = useState(false)
+  const [isCancelling, setIsCancelling] = useState(false)
   const [editForm, setEditForm] = useState({
     title: "",
     description: "",
@@ -137,11 +141,32 @@ export default function MemberEventDetailsPage() {
   const canAct = hasFullAccess && !isEventHistory(event)
   const isFull = event.registered >= event.capacity
   const recruitmentOpen = event.recruitSpeakers || event.recruitVolunteers
-  const isHost = Boolean(
-    profile &&
-      ((event.hostIcPassport && event.hostIcPassport === profile.icPassport) ||
-        (!event.hostIcPassport && event.hostName === profile.fullName))
-  )
+  const isHost = isEventHostedByMember(event, profile)
+  const canHostManage = isHost && hasFullAccess && !isEventHistory(event)
+
+  const handleCancelHostedEvent = async () => {
+    if (!event) return
+    const previous = event
+    setEvent({ ...event, status: "cancelled", registered: 0 })
+    setCancelOpen(false)
+    setIsCancelling(true)
+    toast.success("Event cancelled successfully")
+    try {
+      const res = await fetch(`/api/member/events/${event.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: "cancelled" }),
+      })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error ?? "Failed to cancel event")
+      await loadEvent()
+    } catch (err) {
+      setEvent(previous)
+      toast.error(err instanceof Error ? err.message : "Failed to cancel event")
+    } finally {
+      setIsCancelling(false)
+    }
+  }
 
   const handleSaveHostedEvent = async () => {
     if (!event) return
@@ -176,29 +201,37 @@ export default function MemberEventDetailsPage() {
         event={event}
         backHref="/member/events"
         extraBadges={
-          registered ? (
-            <Badge className="border-white/20 bg-white/15 text-white hover:bg-white/15">
-              <CheckCircle2 className="mr-1 h-3 w-3" />
-              Registered
-            </Badge>
-          ) : null
+          <>
+            {isHost ? (
+              <Badge className="border-white/20 bg-white/15 text-white hover:bg-white/15">
+                Hosted by you
+              </Badge>
+            ) : null}
+            {registered ? (
+              <Badge className="border-white/20 bg-white/15 text-white hover:bg-white/15">
+                <CheckCircle2 className="mr-1 h-3 w-3" />
+                Registered
+              </Badge>
+            ) : null}
+          </>
         }
         actions={
-          canAct ? (
-            registered ? (
-              <Button
-                variant="outline"
-                className="w-full text-destructive hover:text-destructive"
-                onClick={() => void handleUnregister()}
-              >
-                Cancel Registration
-              </Button>
-            ) : (
-              <Button className="w-full" disabled={isFull} onClick={() => void handleRegister()}>
-                {isFull ? "Event Full" : "Register Now"}
-              </Button>
-            )
-          ) : registered ? (
+          <>
+            {canAct ? (
+              registered ? (
+                <Button
+                  variant="outline"
+                  className="w-full text-destructive hover:text-destructive"
+                  onClick={() => void handleUnregister()}
+                >
+                  Cancel Registration
+                </Button>
+              ) : (
+                <Button className="w-full" disabled={isFull} onClick={() => void handleRegister()}>
+                  {isFull ? "Event Full" : "Register Now"}
+                </Button>
+              )
+            ) : registered ? (
             <p className="rounded-xl border border-border bg-muted/40 px-4 py-3 text-sm text-muted-foreground">
               You are registered for this event.
             </p>
@@ -206,7 +239,18 @@ export default function MemberEventDetailsPage() {
             <p className="rounded-xl border border-border bg-muted/40 px-4 py-3 text-sm text-muted-foreground">
               Renew your membership to register or apply.
             </p>
-          ) : null
+          ) : null}
+            {canHostManage ? (
+              <Button
+                variant="destructive"
+                className="w-full"
+                onClick={() => setCancelOpen(true)}
+                disabled={isCancelling}
+              >
+                {isCancelling ? "Cancelling..." : "Cancel Event"}
+              </Button>
+            ) : null}
+          </>
         }
       >
         {recruitmentOpen ? (
@@ -252,7 +296,7 @@ export default function MemberEventDetailsPage() {
         ) : null}
       </EventDetailsView>
 
-      {isHost ? (
+      {canHostManage ? (
         <EventDetailsSection title="Update hosted event">
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-2 sm:col-span-2">
@@ -375,6 +419,17 @@ export default function MemberEventDetailsPage() {
           </div>
         </EventDetailsSection>
       ) : null}
+
+      <ConfirmDialog
+        open={cancelOpen}
+        onOpenChange={setCancelOpen}
+        title="Cancel event"
+        description={`Cancel "${event.title}"? This cannot be undone.`}
+        confirmLabel="Cancel Event"
+        confirming={isCancelling}
+        confirmingLabel="Cancelling..."
+        onConfirm={() => void handleCancelHostedEvent()}
+      />
     </div>
   )
 }
