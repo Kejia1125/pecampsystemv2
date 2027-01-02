@@ -80,6 +80,9 @@ import {
   EyeOff,
   Flag,
   ArrowLeft,
+  AlertCircle,
+  Bell,
+  Info,
   type LucideIcon,
 } from "lucide-react"
 import { toast } from "sonner"
@@ -696,24 +699,24 @@ export default function AdminCommunicationPage() {
     }
   }
 
-  const PriorityBadge = ({ priority }: { priority: AnnouncementPriority }) => {
-    if (priority === "urgent") {
-      return (
-        <Badge className="gap-1 rounded-full border-0 bg-red-100 font-normal text-red-700 hover:bg-red-100">
-          <Pin className="h-3 w-3" />
-          urgent
-        </Badge>
-      )
-    }
-    if (priority === "important") {
-      return (
-        <Badge className="rounded-full border-0 bg-amber-100 font-normal text-amber-800 hover:bg-amber-100">
-          important
-        </Badge>
-      )
-    }
-    return null
+  const priorityColors: Record<AnnouncementPriority, string> = {
+    normal: "bg-muted text-muted-foreground",
+    important: "bg-amber-500/15 text-amber-600 border-amber-500/20",
+    urgent: "bg-red-500/15 text-red-600 border-red-500/20",
   }
+
+  const priorityIcons: Record<AnnouncementPriority, React.ReactNode> = {
+    normal: <Info className="h-4 w-4" />,
+    important: <Bell className="h-4 w-4" />,
+    urgent: <AlertCircle className="h-4 w-4" />,
+  }
+
+  const PriorityBadge = ({ priority }: { priority: AnnouncementPriority }) => (
+    <Badge className={priorityColors[priority]}>
+      <span className="mr-1">{priorityIcons[priority]}</span>
+      {priority}
+    </Badge>
+  )
 
   const CategoryBadge = ({ category }: { category: string }) => (
     <Badge
@@ -734,14 +737,22 @@ export default function AdminCommunicationPage() {
   const AnnouncementCard = ({ announcement }: { announcement: Announcement }) => (
     <Card
       className={cn(
-        "shadow-sm",
-        isAnnouncementHighlighted(announcement) && "border-primary/40"
+        "shadow-sm transition-all hover:shadow-md",
+        isAnnouncementHighlighted(announcement) && "border-primary/50 bg-primary/5",
+        announcement.priority === "urgent" && "border-l-4 border-l-red-500",
+        announcement.priority === "important" && "border-l-4 border-l-amber-500"
       )}
     >
       <CardContent className="p-5">
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0 flex-1 space-y-3">
             <div className="flex flex-wrap items-center gap-2">
+              {isAnnouncementHighlighted(announcement) && (
+                <Badge variant="outline" className="bg-primary/10 text-primary border-primary/20">
+                  <Pin className="mr-1 h-3 w-3" />
+                  Pinned
+                </Badge>
+              )}
               <PriorityBadge priority={announcement.priority} />
               <CategoryBadge category={announcement.category} />
               <TargetBadge target={announcement.target} />
@@ -1215,6 +1226,16 @@ export default function AdminCommunicationPage() {
                   {readingAnnouncement.date ? ` · ${readingAnnouncement.date}` : ""}
                 </DialogDescription>
               </DialogHeader>
+              <div className="flex flex-wrap items-center gap-2">
+                {isAnnouncementHighlighted(readingAnnouncement) && (
+                  <Badge variant="outline" className="bg-primary/10 text-primary border-primary/20">
+                    <Pin className="mr-1 h-3 w-3" />
+                    Pinned
+                  </Badge>
+                )}
+                <PriorityBadge priority={readingAnnouncement.priority} />
+                <Badge variant="secondary">{readingAnnouncement.category}</Badge>
+              </div>
               <p className="whitespace-pre-wrap leading-relaxed">
                 {readingAnnouncement.content}
               </p>
